@@ -4,7 +4,9 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
+  BedDouble,
   Building2,
+  CalendarRange,
   ClipboardList,
   Clock,
   Loader2,
@@ -16,6 +18,7 @@ import type {
   CalendarAgendaData,
   CalendarAgendaItem,
   CalendarAgendaOpenOrder,
+  CalendarAgendaStayItem,
 } from '../types';
 import { formatDisplayDate, formatTimeHHmm } from '../../../shared/utils/stayFormatters';
 
@@ -34,6 +37,18 @@ const STATUS_BADGE_STYLES: Record<CalendarAgendaItem['estado'], string> = {
   SOLICITADA: 'bg-amber-100 text-amber-800 border-amber-200',
   CONFIRMADA: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   COMPLETADA: 'bg-stone-100 text-stone-700 border-stone-200',
+};
+
+const STAY_STATUS_LABELS: Record<CalendarAgendaStayItem['estado'], string> = {
+  SOLICITADA: 'Solicitud pendiente',
+  CONFIRMADA: 'Confirmada',
+  COMPLETADA: 'Completada',
+};
+
+const STAY_ROW_ACCENT_STYLES: Record<CalendarAgendaStayItem['estado'], string> = {
+  SOLICITADA: 'border-l-4 border-l-amber-400 bg-amber-50/40',
+  CONFIRMADA: 'border-l-4 border-l-emerald-500 bg-white',
+  COMPLETADA: 'border-l-4 border-l-stone-300 bg-white',
 };
 
 const ORDER_STATUS_STYLES: Record<CalendarAgendaOpenOrder['estado'], string> = {
@@ -220,44 +235,140 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
 
   const llegadas = data?.llegadas ?? [];
   const salidas = data?.salidas ?? [];
+  const estadiasEnCurso = data?.estadiasEnCurso ?? [];
   const mantenimiento = data?.mantenimiento ?? null;
   const propiedadesEnMantenimiento = mantenimiento?.propiedadesEnMantenimiento ?? [];
   const ordenesAbiertas = mantenimiento?.ordenesAbiertas ?? [];
 
   return (
     <div className="space-y-4">
-      {llegadas.length === 0 && salidas.length === 0 ? (
+      {llegadas.length === 0 && salidas.length === 0 && estadiasEnCurso.length === 0 ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center shadow-2xs space-y-1">
           <p className="text-sm font-semibold text-stone-800">
-            Sin llegadas ni salidas programadas
+            Sin llegadas, salidas ni estadías en curso
           </p>
           <p className="text-xs text-stone-500">
-            No hay movimientos registrados para el {formatDisplayDate(fecha)}.
+            No hay movimientos ni estadías registradas para el {formatDisplayDate(fecha)}.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <AgendaSection
-            title="Llegadas"
-            items={llegadas}
-            emptyMessage="No hay llegadas programadas para esta fecha."
-            icon={<ArrowDownLeft size={16} aria-hidden="true" />}
-            accentClass="bg-emerald-100 text-emerald-800"
-            loadingReservationId={loadingReservationId}
-            onSelectReservationId={onSelectReservationId}
-          />
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <AgendaSection
+              title="Llegadas"
+              items={llegadas}
+              emptyMessage="No hay llegadas programadas para esta fecha."
+              icon={<ArrowDownLeft size={16} aria-hidden="true" />}
+              accentClass="bg-emerald-100 text-emerald-800"
+              loadingReservationId={loadingReservationId}
+              onSelectReservationId={onSelectReservationId}
+            />
 
-          <AgendaSection
-            title="Salidas"
-            items={salidas}
-            emptyMessage="No hay salidas programadas para esta fecha."
-            icon={<ArrowUpRight size={16} aria-hidden="true" />}
-            accentClass="bg-amber-100 text-amber-800"
-            loadingReservationId={loadingReservationId}
-            showInspectCheckoutAction={canInspectCheckout}
-            onSelectReservationId={onSelectReservationId}
-          />
-        </div>
+            <AgendaSection
+              title="Salidas"
+              items={salidas}
+              emptyMessage="No hay salidas programadas para esta fecha."
+              icon={<ArrowUpRight size={16} aria-hidden="true" />}
+              accentClass="bg-amber-100 text-amber-800"
+              loadingReservationId={loadingReservationId}
+              showInspectCheckoutAction={canInspectCheckout}
+              onSelectReservationId={onSelectReservationId}
+            />
+          </div>
+
+          <section
+            className="rounded-2xl border border-stone-200 bg-white shadow-2xs overflow-hidden"
+            aria-label="Estadías en curso"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200/80 bg-stone-50/70 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="grid size-7 place-items-center rounded-lg bg-teal-100 text-teal-800">
+                  <BedDouble size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-stone-900">
+                    Estadías en curso
+                  </h2>
+                  <p className="text-[11px] text-stone-500">
+                    Reservas activas entre su fecha de ingreso y su fecha de salida.
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full bg-stone-200/70 px-2.5 py-0.5 text-xs font-semibold text-stone-700">
+                {estadiasEnCurso.length}
+              </span>
+            </div>
+
+            {estadiasEnCurso.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs sm:text-sm text-stone-500">
+                No hay estadías en curso para esta fecha.
+              </div>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {estadiasEnCurso.map((stay) => {
+                  const isResolving = loadingReservationId === stay.reservaId;
+
+                  return (
+                    <li
+                      key={`estadia-${stay.reservaId}`}
+                      className={`px-4 py-3 hover:bg-stone-50 transition-colors ${STAY_ROW_ACCENT_STYLES[stay.estado]}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectReservationId(stay.reservaId)}
+                        disabled={isResolving}
+                        className="w-full text-left flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between cursor-pointer disabled:opacity-60"
+                      >
+                        <div className="flex flex-col gap-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-stone-900 truncate">
+                              <Building2 size={14} className="shrink-0 text-stone-400" aria-hidden="true" />
+                              <span className="truncate">{stay.propiedadNombre}</span>
+                            </span>
+
+                            <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">
+                              <CalendarRange size={12} className="shrink-0 text-stone-500" aria-hidden="true" />
+                              <span>
+                                {formatDisplayDate(stay.ingreso)} → {formatDisplayDate(stay.salida)}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+                            <span className="inline-flex items-center gap-1 font-medium text-stone-800">
+                              <User size={13} className="shrink-0 text-stone-400" aria-hidden="true" />
+                              {stay.huespedNombre}
+                            </span>
+                            <span className="font-mono text-[11px] text-stone-500">
+                              {stay.codigo || stay.reservaId}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+                          {isResolving && (
+                            <Loader2
+                              size={14}
+                              className="animate-spin text-stone-500"
+                              aria-label="Cargando detalle de reserva"
+                            />
+                          )}
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                              STATUS_BADGE_STYLES[stay.estado]
+                            }`}
+                          >
+                            {STAY_STATUS_LABELS[stay.estado]}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </>
       )}
 
       {mantenimiento && (

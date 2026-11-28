@@ -9,6 +9,7 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
     '/huespedes',
     '/reservas',
     '/calendario',
+    '/agenda',
     '/pagos',
     '/garantias',
     '/gastos',
@@ -94,6 +95,7 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
         '/huespedes',
         '/reservas',
         '/calendario',
+        '/agenda',
         '/pagos',
         '/garantias',
         '/gastos',
@@ -110,9 +112,10 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
       assert.equal(hasPermission('OPERADOR', 'manage:owners'), true);
     });
 
-    it('PROPIETARIO is strictly restricted to /propiedades, /calendario and /reportes', () => {
+    it('PROPIETARIO is strictly restricted to /propiedades, /calendario, /agenda and /reportes', () => {
       assert.equal(canAccessPath('PROPIETARIO', '/propiedades'), true);
       assert.equal(canAccessPath('PROPIETARIO', '/calendario'), true);
+      assert.equal(canAccessPath('PROPIETARIO', '/agenda'), true);
       assert.equal(canAccessPath('PROPIETARIO', '/reportes'), true);
 
       // Denegados
@@ -149,10 +152,10 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
       const ownerItems = NAVIGATION_ITEMS.filter((item) =>
         canAccessPath('PROPIETARIO', item.path)
       );
-      assert.equal(ownerItems.length, 3);
+      assert.equal(ownerItems.length, 4);
       assert.deepEqual(
         ownerItems.map((i) => i.path).sort(),
-        ['/calendario', '/propiedades', '/reportes'].sort()
+        ['/agenda', '/calendario', '/propiedades', '/reportes'].sort()
       );
     });
 
