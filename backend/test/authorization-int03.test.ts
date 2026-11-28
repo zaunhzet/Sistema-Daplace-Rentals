@@ -165,6 +165,60 @@ describe('Gate INT-03 — Matriz de Autorización, Control de Acceso y Aislamien
     await db.close();
   });
 
+  it('Agenda: clasifica la estancia por fecha civil y conserva el alcance por propietario', async () => {
+    const other = await db.prisma.reserva.create({
+      data: {
+        propiedadId: prop2Id,
+        huespedId: 'huesped-int03-1',
+        ingreso: new Date('2026-11-10T00:00:00Z'),
+        salida: new Date('2026-11-15T00:00:00Z'),
+        noches: 5,
+        montoAcordado: 1400,
+        estado: 'CONFIRMADA',
+      },
+    });
+
+    const requestAgenda = (fecha: string, token: string, propiedadId?: string) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/calendario/agenda?fecha=${fecha}${propiedadId ? `&propiedadId=${propiedadId}` : ''}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+    for (const [fecha, section] of [
+      ['2026-11-10', 'llegadas'],
+      ['2026-11-12', 'estadiasEnCurso'],
+      ['2026-11-15', 'salidas'],
+    ] as const) {
+      const response = await requestAgenda(fecha, operadorToken);
+      assert.equal(response.statusCode, 200, response.payload);
+      const { data } = response.json();
+      for (const key of ['llegadas', 'estadiasEnCurso', 'salidas']) {
+        assert.deepEqual(
+          data[key].map((item: { reservaId: string }) => item.reservaId).sort(),
+          key === section ? [reservaId, other.id].sort() : [],
+        );
+      }
+      if (section === 'estadiasEnCurso') {
+        assert.equal(data[section].find((item: { reservaId: string }) => item.reservaId === reservaId).estado, 'SOLICITADA');
+        assert.equal(data[section].find((item: { reservaId: string }) => item.reservaId === other.id).estado, 'CONFIRMADA');
+      }
+    }
+
+    const owner = await requestAgenda('2026-11-12', propietario1Token);
+    assert.equal(owner.statusCode, 200);
+    assert.deepEqual(owner.json().data.estadiasEnCurso.map((item: { reservaId: string }) => item.reservaId), [reservaId]);
+    assert.equal(owner.json().data.mantenimiento, null);
+    const forbidden = await requestAgenda('2026-11-12', propietario1Token, prop2Id);
+    assert.equal(forbidden.statusCode, 403);
+    assert.equal((await requestAgenda('2026-11-12', clienteToken)).statusCode, 403);
+
+    await db.prisma.reserva.update({ where: { id: other.id }, data: { estado: 'CANCELADA' } });
+    const filtered = await requestAgenda('2026-11-12', operadorToken, prop2Id);
+    assert.equal(filtered.statusCode, 200);
+    assert.deepEqual(filtered.json().data.estadiasEnCurso, []);
+  });
+
   it('1. Usuario no autenticado (sin Authorization): recibe HTTP 401 en endpoints administrativos', async () => {
     const resPagos = await app.inject({ method: 'GET', url: '/api/pagos' });
     assert.equal(resPagos.statusCode, 401);

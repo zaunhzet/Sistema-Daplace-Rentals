@@ -3,6 +3,7 @@ import type {
   CalendarAgendaItem,
   CalendarAgendaMaintenanceProperty,
   CalendarAgendaOpenOrder,
+  CalendarAgendaStayItem,
   CalendarDay,
   DayOccupancyStatus,
   MonthOccupancySummary,
@@ -317,6 +318,26 @@ class CalendarService implements ICalendarService {
         hora: r.horaCheckOut || null,
       }));
 
+    const estadiasEnCurso: CalendarAgendaStayItem[] = activeReservations
+      .filter((r) => r.ingreso < fecha && fecha < r.salida)
+      .map((r) => ({
+        reservaId: r.id,
+        codigo: r.codigo,
+        propiedadId: r.propiedadId,
+        propiedadNombre: r.propiedadNombre,
+        huespedNombre: r.huespedNombre,
+        estado: r.estado as CalendarAgendaStayItem['estado'],
+        ingreso: r.ingreso,
+        salida: r.salida,
+      }))
+      .sort(
+        (a, b) =>
+          a.propiedadNombre.localeCompare(b.propiedadNombre, 'es') ||
+          a.salida.localeCompare(b.salida) ||
+          (a.codigo || a.reservaId).localeCompare(b.codigo || b.reservaId) ||
+          a.reservaId.localeCompare(b.reservaId)
+      );
+
     const propiedadesEnMantenimiento: CalendarAgendaMaintenanceProperty[] = allProperties
       .filter(
         (p) =>
@@ -371,6 +392,7 @@ class CalendarService implements ICalendarService {
       fecha,
       llegadas: sortAgendaItems(llegadas),
       salidas: sortAgendaItems(salidas),
+      estadiasEnCurso,
       mantenimiento: {
         propiedadesEnMantenimiento,
         ordenesAbiertas,
@@ -401,7 +423,10 @@ export class ApiCalendarService implements ICalendarService {
     const res = await apiClient<{ data: CalendarAgendaData }>(
       `/api/calendario/agenda?${params.toString()}`
     );
-    return res.data;
+    return {
+      ...res.data,
+      estadiasEnCurso: res.data.estadiasEnCurso ?? [],
+    };
   }
 
   public getMonthSummary(days: CalendarDay[]): MonthOccupancySummary {

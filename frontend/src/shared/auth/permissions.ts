@@ -105,6 +105,7 @@ export function canAccessPath(role: UserRole | undefined | null, path: string): 
     case '/reservas':
       return hasPermission(role, 'view:reservations');
     case '/calendario':
+    case '/agenda':
       return hasPermission(role, 'view:calendar');
     case '/pagos':
       return hasPermission(role, 'view:payments');

@@ -1,12 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { AlertCircle, CheckCircle2, Clock, FileText, Plus, ShieldAlert, X } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  History,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  Wallet,
+  X,
+} from 'lucide-react';
 import type {
   ConfirmationRequirementsResult,
   Reservation,
   ReservationContract,
 } from '../types';
 import { reservationService } from '../services/reservationService';
+import { paymentService } from '../../payments/services/paymentService';
+import type {
+  BeneficiarioPago,
+  ConceptoPago,
+  EstadoPago,
+  MetodoPago,
+  Payment,
+} from '../../payments/types';
+import { formatMoney } from '../../../shared/money';
 import { ApiError } from '../../../shared/api/client';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
 import { useAuth } from '../../auth/AuthContext';
@@ -141,6 +163,121 @@ export function createModalLoadCoordinator(
   };
 }
 
+export interface PaymentHistoryLoadHandlers {
+  setPayments: (payments: Payment[]) => void;
+  setIsLoading: (loading: boolean) => void;
+  setError: (error: string | null) => void;
+}
+
+export function createPaymentHistoryCoordinator(
+  fetchPayments: (reservaId: string) => Promise<Payment[]>,
+  handlers: PaymentHistoryLoadHandlers
+) {
+  let activeGeneration = 0;
+  let activeReservationId: string | null = null;
+
+  return {
+    async load(reservaId: string) {
+      const generation = ++activeGeneration;
+      activeReservationId = reservaId;
+
+      handlers.setPayments([]);
+      handlers.setError(null);
+      handlers.setIsLoading(true);
+
+      try {
+        const fetched = await fetchPayments(reservaId);
+        if (activeGeneration === generation && activeReservationId === reservaId) {
+          handlers.setPayments(Array.isArray(fetched) ? fetched : []);
+          handlers.setError(null);
+        }
+      } catch (err: unknown) {
+        if (activeGeneration === generation && activeReservationId === reservaId) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : 'No se pudo consultar el historial de pagos de la reserva.';
+          handlers.setPayments([]);
+          handlers.setError(msg);
+        }
+      } finally {
+        if (activeGeneration === generation && activeReservationId === reservaId) {
+          handlers.setIsLoading(false);
+        }
+      }
+    },
+    cancel() {
+      activeGeneration++;
+      activeReservationId = null;
+      handlers.setPayments([]);
+      handlers.setError(null);
+      handlers.setIsLoading(false);
+    },
+    getActiveGeneration: () => activeGeneration,
+    getActiveReservationId: () => activeReservationId,
+  };
+}
+
+const PAYMENT_CONCEPT_LABELS: Record<ConceptoPago, string> = {
+  ADELANTO: 'Adelanto',
+  SALDO: 'Saldo',
+  PAGO_TOTAL: 'Pago total',
+  PENALIDAD: 'Penalidad',
+  OTRO: 'Otro',
+};
+
+const PAYMENT_METHOD_LABELS: Record<MetodoPago, string> = {
+  TRANSFERENCIA: 'Transferencia',
+  TARJETA: 'Tarjeta',
+  EFECTIVO: 'Efectivo',
+  BILLETERA_DIGITAL: 'Billetera digital',
+  DEPOSITO: 'Depósito',
+  OTRO: 'Otro',
+};
+
+const PAYMENT_STATUS_BADGE: Record<EstadoPago, { label: string; className: string }> = {
+  CONCILIADO: {
+    label: 'Conciliado',
+    className: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  },
+  PENDIENTE_CONCILIACION: {
+    label: 'Pendiente de conciliación',
+    className: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  RECHAZADO: {
+    label: 'Rechazado',
+    className: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
+};
+
+const BENEFICIARY_LABELS: Record<BeneficiarioPago, string> = {
+  DAPLACE: 'DaPlace',
+  PROPIETARIO: 'Propietario',
+  OTRO: 'Otro',
+};
+
+function formatPaymentBeneficiary(payment: Payment): string {
+  const kind = payment.beneficiarioTipo ?? payment.beneficiario;
+  const kindLabel = kind ? BENEFICIARY_LABELS[kind] || kind : null;
+  const name = payment.beneficiarioNombre?.trim();
+
+  if (kindLabel && name) {
+    return `${kindLabel} (${name})`;
+  }
+  if (name) {
+    return name;
+  }
+  if (kindLabel) {
+    return kindLabel;
+  }
+  return 'No especificado';
+}
+
+function isSafeExternalUrl(url?: string): url is string {
+  if (!url) return false;
+  return /^https?:\/\//i.test(url.trim());
+}
+
 export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
   reservation,
   isOpen,
@@ -169,6 +306,42 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
 
   // DR02-06: Clave idempotente por borrador de envío contractual
   const [contractIdempotencyKey, setContractIdempotencyKey] = useState<string>(() => crypto.randomUUID());
+
+  // Panel lateral de historial de pagos
+  const canViewPayments = canAccessPath(session.user?.rol, '/pagos');
+  const [paymentHistoryReservationId, setPaymentHistoryReservationId] = useState<string | null>(null);
+  const [paymentHistory, setPaymentHistory] = useState<Payment[]>([]);
+  const [isLoadingPaymentHistory, setIsLoadingPaymentHistory] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
+
+  const paymentHistoryHandlersRef = useRef<PaymentHistoryLoadHandlers>({
+    setPayments: setPaymentHistory,
+    setIsLoading: setIsLoadingPaymentHistory,
+    setError: setPaymentHistoryError,
+  });
+  paymentHistoryHandlersRef.current = {
+    setPayments: setPaymentHistory,
+    setIsLoading: setIsLoadingPaymentHistory,
+    setError: setPaymentHistoryError,
+  };
+
+  const paymentHistoryCoordinatorRef = useRef<ReturnType<typeof createPaymentHistoryCoordinator> | null>(
+    null
+  );
+  if (!paymentHistoryCoordinatorRef.current) {
+    paymentHistoryCoordinatorRef.current = createPaymentHistoryCoordinator(
+      (id) => paymentService.getPaymentsByReservationId(id),
+      {
+        setPayments: (p) => paymentHistoryHandlersRef.current.setPayments(p),
+        setIsLoading: (l) => paymentHistoryHandlersRef.current.setIsLoading(l),
+        setError: (e) => paymentHistoryHandlersRef.current.setError(e),
+      }
+    );
+  }
+
+  const isPaymentHistoryOpen = Boolean(
+    isOpen && reservation && canViewPayments && paymentHistoryReservationId === reservation.id
+  );
 
   // FIX 3: Mecanismo de generación / invalidación para evitar condiciones de carrera entre reservas
   const handlersRef = useRef<ModalAsyncLoadHandlers>({
@@ -215,6 +388,19 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
       coordinatorRef.current?.cancel();
     }
   }, [isOpen, reservation?.id, reservation?.origen]);
+
+  useEffect(() => {
+    if (!isPaymentHistoryOpen || !reservation || !canViewPayments) {
+      paymentHistoryCoordinatorRef.current?.cancel();
+      return;
+    }
+
+    void paymentHistoryCoordinatorRef.current?.load(reservation.id);
+
+    return () => {
+      paymentHistoryCoordinatorRef.current?.cancel();
+    };
+  }, [isPaymentHistoryOpen, reservation?.id, canViewPayments]);
 
   const handleRegisterContractSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -378,10 +564,15 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
       <div
-        className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-xl sm:p-8 max-h-[90vh] overflow-y-auto"
-        role="dialog"
-        aria-labelledby="detail-res-title"
+        className={`relative flex w-full max-h-[90vh] flex-col ${
+          isPaymentHistoryOpen ? 'max-w-5xl lg:flex-row lg:items-stretch lg:gap-4' : 'max-w-2xl'
+        }`}
       >
+        <div
+          className="w-full flex-1 min-w-0 rounded-3xl bg-white p-6 shadow-xl sm:p-8 max-h-[90vh] overflow-y-auto"
+          role="dialog"
+          aria-labelledby="detail-res-title"
+        >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-stone-200 pb-4">
           <div>
@@ -453,19 +644,33 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
             </div>
           </div>
 
-          {canAccessPath(session.user?.rol, '/pagos') && (
+          {canViewPayments && (
             <ReservationFinancialSummary
               key={reservation.id}
               reservationId={reservation.id}
               action={
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to={`/pagos?${new URLSearchParams({ reservaId: reservation.id }).toString()}`}
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 transition-colors"
+                  <button
+                    type="button"
+                    aria-expanded={isPaymentHistoryOpen}
+                    onClick={() =>
+                      setPaymentHistoryReservationId((prev) =>
+                        prev === reservation.id ? null : reservation.id
+                      )
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      isPaymentHistoryOpen
+                        ? 'border-[#162A2C] bg-stone-100 text-stone-900'
+                        : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+                    }`}
                   >
-                    <span>Ver historial de pagos</span>
-                  </Link>
+                    <History size={14} aria-hidden="true" />
+                    <span>
+                      {isPaymentHistoryOpen
+                        ? 'Ocultar historial de pagos'
+                        : 'Ver historial de pagos'}
+                    </span>
+                  </button>
                   {hasPermission(session.user?.rol, 'manage:payments') && (
                     <button
                       type="button"
@@ -942,6 +1147,172 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
             )}
           </div>
         </div>
+        </div>
+
+        {isPaymentHistoryOpen && canViewPayments && (
+          <aside
+            aria-label="Historial de pagos de la reserva"
+            className="absolute inset-0 z-10 flex w-full flex-col rounded-3xl border border-stone-200 bg-white p-5 shadow-xl sm:p-6 max-h-[90vh] lg:static lg:z-auto lg:w-[400px] xl:w-[420px] lg:shrink-0"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3.5 shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  <Wallet size={14} className="text-[#162A2C]" aria-hidden="true" />
+                  <span>Historial de pagos</span>
+                </div>
+                <p className="mt-1 text-sm font-bold text-stone-900 truncate">
+                  {reservation.propiedadNombre}
+                </p>
+                <p className="text-xs text-stone-500 font-mono truncate">
+                  {reservation.codigo || reservation.id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPaymentHistoryReservationId(null)}
+                aria-label="Cerrar historial de pagos"
+                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 cursor-pointer shrink-0"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex-1 overflow-y-auto pr-1">
+              {isLoadingPaymentHistory ? (
+                <div
+                  role="status"
+                  className="flex flex-col items-center justify-center py-12 text-center text-xs text-stone-600 gap-2"
+                >
+                  <Loader2 size={20} className="animate-spin text-[#162A2C]" aria-hidden="true" />
+                  <span>Cargando historial de pagos...</span>
+                </div>
+              ) : paymentHistoryError ? (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-900 space-y-3">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-700" aria-hidden="true" />
+                    <p>{paymentHistoryError}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void paymentHistoryCoordinatorRef.current?.load(reservation.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <RefreshCw size={13} aria-hidden="true" />
+                    <span>Reintentar</span>
+                  </button>
+                </div>
+              ) : paymentHistory.length === 0 ? (
+                <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-6 text-center text-xs text-stone-600">
+                  No hay pagos registrados para esta reserva.
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {paymentHistory.map((payment) => {
+                    const statusBadge = PAYMENT_STATUS_BADGE[payment.estado] ?? {
+                      label: payment.estado,
+                      className: 'bg-stone-100 text-stone-700 border-stone-200',
+                    };
+                    const evidencias = payment.evidencias ?? [];
+
+                    return (
+                      <li
+                        key={payment.id}
+                        className="rounded-2xl border border-stone-200 bg-stone-50/40 p-3.5 text-xs space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-bold font-mono text-stone-900">
+                              {formatMoney(payment.importe, payment.moneda)}
+                            </p>
+                            <p className="text-[11px] font-semibold text-stone-700 mt-0.5">
+                              {PAYMENT_CONCEPT_LABELS[payment.concepto] || payment.concepto} ·{' '}
+                              <span className="font-normal text-stone-500">
+                                {formatDisplayDate(payment.fechaPago)}
+                              </span>
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadge.className}`}
+                          >
+                            {statusBadge.label}
+                          </span>
+                        </div>
+
+                        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-stone-200/70 pt-2 text-[11px]">
+                          <div>
+                            <dt className="text-stone-500">Método de pago</dt>
+                            <dd className="font-semibold text-stone-800">
+                              {PAYMENT_METHOD_LABELS[payment.metodoPago] || payment.metodoPago}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-stone-500">Beneficiario</dt>
+                            <dd className="font-semibold text-stone-800 truncate">
+                              {formatPaymentBeneficiary(payment)}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        <div className="border-t border-stone-200/70 pt-2 space-y-1.5 text-[11px]">
+                          <p className="font-semibold text-stone-600">Comprobantes y referencias</p>
+                          {payment.referencia && (
+                            <p className="text-stone-700">
+                              Operación:{' '}
+                              <span className="font-mono font-semibold text-stone-900">
+                                {payment.referencia}
+                              </span>
+                            </p>
+                          )}
+                          {evidencias.length > 0 ? (
+                            <ul className="space-y-1">
+                              {evidencias.map((ev) => (
+                                <li
+                                  key={ev.id}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-stone-800 truncate">
+                                      {ev.nombreArchivo}
+                                    </p>
+                                    {ev.referenciaDocumental && (
+                                      <p className="font-mono text-[10px] text-stone-500 truncate">
+                                        {ev.referenciaDocumental}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
+                                      {ev.estado}
+                                    </span>
+                                    {isSafeExternalUrl(ev.url) && (
+                                      <a
+                                        href={ev.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label={`Abrir comprobante ${ev.nombreArchivo}`}
+                                        className="text-[#162A2C] hover:text-[#183b32]"
+                                      >
+                                        <ExternalLink size={12} aria-hidden="true" />
+                                      </a>
+                                    )}
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : !payment.referencia ? (
+                            <p className="italic text-stone-400">Sin referencias registradas</p>
+                          ) : (
+                            <p className="italic text-stone-500">Sin archivos adjuntos adicionales</p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );
