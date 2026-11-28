@@ -5,6 +5,7 @@ import { canAccessPath, getDefaultAuthorizedPath, hasPermission } from '../src/s
 
 describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', () => {
   const OPERATIONAL_ROUTES = [
+    '/dashboard',
     '/propiedades',
     '/huespedes',
     '/reservas',
@@ -19,11 +20,10 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
   ];
 
   const RESERVED_PENDING_ROUTES = [
-    '/dashboard',
     '/login',
   ];
 
-  it('all 10 operational routes are registered and marked DISPONIBLE in the catalog', () => {
+  it('all operational routes including /dashboard are registered and marked DISPONIBLE in the catalog', () => {
     for (const route of OPERATIONAL_ROUTES) {
       const item = NAVIGATION_ITEMS.find((it) => it.path === route);
       assert.ok(item, `Route ${route} must exist in NAVIGATION_ITEMS`);
@@ -32,14 +32,9 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
     }
   });
 
-  it('the pending business route in the sidebar (/dashboard) is marked PENDIENTE', () => {
-    const businessPending = ['/dashboard'];
-    for (const route of businessPending) {
-      const item = NAVIGATION_ITEMS.find((it) => it.path === route);
-      assert.ok(item, `Route ${route} must exist in NAVIGATION_ITEMS`);
-      assert.equal(item?.status, 'PENDIENTE', `Route ${route} should have status PENDIENTE`);
-      assert.equal(item?.responsible, 'Diego', `Route ${route} is assigned to Diego`);
-    }
+  it('no business route remains marked as PENDIENTE in the sidebar catalog', () => {
+    const pending = NAVIGATION_ITEMS.filter((it) => it.status === 'PENDIENTE');
+    assert.equal(pending.length, 0);
   });
 
   it('login route is explicitly excluded from sidebar items but supported in router', () => {
@@ -54,7 +49,7 @@ describe('Application Routing & Navigation Integration (UI-INTEGRATION-001)', ()
       assert.ok(item.icon, `Route ${route} must have an icon`);
       assert.ok(item.description && item.description.length > 10, `Route ${route} must have descriptive text`);
       assert.ok(
-        ['Gestión Inmobiliaria', 'Finanzas', 'Operaciones'].includes(item.group),
+        ['Principal', 'Gestión Inmobiliaria', 'Finanzas', 'Operaciones'].includes(item.group),
         `Route ${route} must belong to a valid business group`,
       );
     }

@@ -20,6 +20,7 @@ import { registerAlertsRoutes } from '../routes/alerts.js';
 import { registerStaffRoutes } from '../routes/staff.js';
 import { registerMaintenanceRoutes } from '../routes/maintenance.js';
 import { registerAccountRoutes } from '../routes/account.js';
+import { registerDashboardRoutes } from '../routes/dashboard.js';
 import { authenticateRequestHook } from '../shared/auth.js';
 
 import type { PoliticaAdelantoProvider } from '../modules/reservations/confirmationRequirements.js';
@@ -386,6 +387,7 @@ export function buildApp(
     app.register(registerAlertsRoutes(prisma));
     app.register(registerStaffRoutes(prisma));
     app.register(registerMaintenanceRoutes(prisma));
+    app.register(registerDashboardRoutes(prisma));
   }
 
   return app;
