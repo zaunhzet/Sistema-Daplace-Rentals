@@ -19,6 +19,17 @@ interface AgendaItem {
   hora: string | null;
 }
 
+interface AgendaStayItem {
+  reservaId: string;
+  codigo: string | undefined;
+  propiedadId: string;
+  propiedadNombre: string;
+  huespedNombre: string;
+  estado: string;
+  ingreso: string;
+  salida: string;
+}
+
 interface AgendaMaintenanceProperty {
   propiedadId: string;
   propiedadNombre: string;
@@ -125,6 +136,19 @@ function compareAgendaItems(a: AgendaItem, b: AgendaItem): number {
 
   const propCmp = a.propiedadNombre.localeCompare(b.propiedadNombre, 'es');
   if (propCmp !== 0) return propCmp;
+
+  const codeCmp = (a.codigo || a.reservaId).localeCompare(b.codigo || b.reservaId);
+  if (codeCmp !== 0) return codeCmp;
+
+  return a.reservaId.localeCompare(b.reservaId);
+}
+
+function compareAgendaStayItems(a: AgendaStayItem, b: AgendaStayItem): number {
+  const propCmp = a.propiedadNombre.localeCompare(b.propiedadNombre, 'es');
+  if (propCmp !== 0) return propCmp;
+
+  const exitCmp = a.salida.localeCompare(b.salida);
+  if (exitCmp !== 0) return exitCmp;
 
   const codeCmp = (a.codigo || a.reservaId).localeCompare(b.codigo || b.reservaId);
   if (codeCmp !== 0) return codeCmp;
@@ -460,6 +484,7 @@ export function registerCalendarRoutes(prisma: PrismaClient): FastifyPluginAsync
             OR: [
               { ingreso: { gte: targetDate, lt: nextDate } },
               { salida: { gte: targetDate, lt: nextDate } },
+              { AND: [{ ingreso: { lt: targetDate } }, { salida: { gte: nextDate } }] },
             ],
           },
           include: {
@@ -483,18 +508,35 @@ export function registerCalendarRoutes(prisma: PrismaClient): FastifyPluginAsync
 
         const llegadas: AgendaItem[] = [];
         const salidas: AgendaItem[] = [];
+        const estadiasEnCurso: AgendaStayItem[] = [];
 
         for (const r of reservations) {
-          if (r.ingreso.toISOString().slice(0, 10) === fecha) {
+          const ingresoKey = r.ingreso.toISOString().slice(0, 10);
+          const salidaKey = r.salida.toISOString().slice(0, 10);
+
+          if (ingresoKey === fecha) {
             llegadas.push(toAgendaItem(r, r.horaCheckIn?.trim() || null));
           }
-          if (r.salida.toISOString().slice(0, 10) === fecha) {
+          if (salidaKey === fecha) {
             salidas.push(toAgendaItem(r, r.horaCheckOut?.trim() || null));
+          }
+          if (ingresoKey < fecha && fecha < salidaKey) {
+            estadiasEnCurso.push({
+              reservaId: r.id,
+              codigo: r.codigo || undefined,
+              propiedadId: r.propiedadId,
+              propiedadNombre: r.propiedad?.nombre || '',
+              huespedNombre: r.huesped?.nombreCompleto || 'Huésped',
+              estado: r.estado,
+              ingreso: ingresoKey,
+              salida: salidaKey,
+            });
           }
         }
 
         llegadas.sort(compareAgendaItems);
         salidas.sort(compareAgendaItems);
+        estadiasEnCurso.sort(compareAgendaStayItems);
 
         const canViewMaintenance =
           request.user?.rol === 'ADMIN' || request.user?.rol === 'OPERADOR';
@@ -560,6 +602,7 @@ export function registerCalendarRoutes(prisma: PrismaClient): FastifyPluginAsync
             fecha,
             llegadas,
             salidas,
+            estadiasEnCurso,
             mantenimiento,
           },
         };

@@ -36,6 +36,17 @@ export interface CalendarAgendaItem {
   hora: string | null; // 'HH:mm' o null
 }
 
+export interface CalendarAgendaStayItem {
+  reservaId: string;
+  codigo?: string;
+  propiedadId: string;
+  propiedadNombre: string;
+  huespedNombre: string;
+  estado: 'SOLICITADA' | 'CONFIRMADA' | 'COMPLETADA';
+  ingreso: string; // 'YYYY-MM-DD'
+  salida: string; // 'YYYY-MM-DD'
+}
+
 export interface CalendarAgendaMaintenanceProperty {
   propiedadId: string;
   propiedadNombre: string;
@@ -59,5 +70,6 @@ export interface CalendarAgendaData {
   fecha: string; // 'YYYY-MM-DD'
   llegadas: CalendarAgendaItem[];
   salidas: CalendarAgendaItem[];
+  estadiasEnCurso: CalendarAgendaStayItem[];
   mantenimiento: CalendarAgendaMaintenanceSummary | null;
 }

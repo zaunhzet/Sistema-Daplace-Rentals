@@ -7,7 +7,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { PropertiesPage } from '../features/properties';
 import { GuestsPage } from '../features/guests';
 import { ReservationsPage } from '../features/reservations';
-import { CalendarPage } from '../features/calendar';
+import { AgendaPage, CalendarPage } from '../features/calendar';
 import { PaymentsPage } from '../features/payments';
 import { GuaranteesPage } from '../features/guarantees';
 import { ExpensesPage } from '../features/expenses';
@@ -135,6 +135,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute path="/calendario">
               <CalendarPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/agenda"
+          element={
+            <ProtectedRoute path="/agenda">
+              <AgendaPage />
             </ProtectedRoute>
           }
         />
