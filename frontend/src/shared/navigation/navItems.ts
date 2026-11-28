@@ -21,10 +21,11 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     name: 'Dashboard',
     path: '/dashboard',
     icon: LayoutDashboard,
-    description: 'Indicadores globales y resumen transaccional del negocio',
-    status: 'PENDIENTE',
-    responsible: 'Diego',
+    description: 'Indicadores operativos de hoy, flujo financiero y pendientes de atención',
+    status: 'DISPONIBLE',
+    responsible: 'André',
     group: 'Principal',
+    badge: 'Listo',
   },
 
   // Grupo: Gestión Inmobiliaria

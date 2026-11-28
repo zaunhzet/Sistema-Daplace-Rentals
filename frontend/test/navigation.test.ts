@@ -31,8 +31,9 @@ describe('Navigation Catalog — Unit Tests (UI-NAV-001)', () => {
     assert.equal(loginItem, undefined, 'Login should not be a navigation business item');
   });
 
-  it('marks all 10 completed modules as DISPONIBLE with responsible André', () => {
+  it('marks all 12 completed modules as DISPONIBLE with responsible André', () => {
     const availablePaths = [
+      '/dashboard',
       '/propiedades',
       '/huespedes',
       '/reservas',
@@ -53,28 +54,9 @@ describe('Navigation Catalog — Unit Tests (UI-NAV-001)', () => {
     }
   });
 
-  it('marks Dashboard as PENDIENTE while displaying PendingModuleView', () => {
-    const availablePaths = [
-      '/propiedades',
-      '/huespedes',
-      '/reservas',
-      '/calendario',
-      '/agenda',
-      '/pagos',
-      '/garantias',
-      '/gastos',
-      '/reportes',
-      '/mantenimiento',
-      '/personal',
-    ];
-    const pendingItems = NAVIGATION_ITEMS.filter((it) => !availablePaths.includes(it.path));
-
-    assert.equal(pendingItems.length, 1);
-    const dashboardItem = pendingItems[0];
-    assert.equal(dashboardItem.path, '/dashboard');
-    assert.equal(dashboardItem.status, 'PENDIENTE', 'Dashboard should be PENDIENTE');
-    assert.ok(dashboardItem.description.length > 5);
-    assert.equal(dashboardItem.responsible, 'Diego');
+  it('has no remaining PENDIENTE modules in the main sidebar catalog', () => {
+    const pendingItems = NAVIGATION_ITEMS.filter((it) => it.status === 'PENDIENTE');
+    assert.equal(pendingItems.length, 0);
   });
 
   it('groups items into valid architectural groups', () => {

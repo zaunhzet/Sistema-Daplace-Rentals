@@ -15,7 +15,7 @@ import { ReportsPage } from '../features/reports';
 import { StaffPage } from '../features/staff';
 import { MaintenancePage } from '../features/maintenance';
 import { AccountSecurityPage } from '../features/account';
-import { PendingModuleView } from './PendingModuleView';
+import { DashboardPage } from '../features/dashboard';
 import { NotFoundPage } from './NotFoundPage';
 import { ClientPortalPage } from './ClientPortalPage';
 import { ForbiddenPage } from './ForbiddenPage';
@@ -171,12 +171,12 @@ function AppRoutes() {
           }
         />
 
-        {/* Módulos Reservados / Pendientes */}
+        {/* Dashboard Ejecutivo / Operativo */}
         <Route
           path="/dashboard"
           element={
             <ProtectedRoute path="/dashboard">
-              <PendingModuleView path="/dashboard" />
+              <DashboardPage />
             </ProtectedRoute>
           }
         />
