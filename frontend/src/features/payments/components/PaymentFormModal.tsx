@@ -380,7 +380,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
           <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
               <Building2 size={14} className="text-[#183b32]" />
-              <span>DESTINO BANCARIO Y BENEFICIARIO (DR-01)</span>
+              <span>DESTINO BANCARIO Y BENEFICIARIO</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

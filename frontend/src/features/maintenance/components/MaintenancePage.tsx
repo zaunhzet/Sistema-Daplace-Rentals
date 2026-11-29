@@ -394,8 +394,8 @@ export const MaintenancePage: React.FC = () => {
         <th className="px-4 py-3">Orden & Trabajo</th>
         <th className="px-4 py-3">Inmueble</th>
         <th className="px-4 py-3">Tipo / Prioridad</th>
-        <th className="px-4 py-3">Asignado a (HU-14)</th>
-        <th className="px-4 py-3">Estado (HU-16)</th>
+        <th className="px-4 py-3">Asignado a</th>
+        <th className="px-4 py-3">Estado</th>
         <th className="px-4 py-3">Costo Est. / Real</th>
         <th className="px-4 py-3 text-right">Acciones</th>
       </tr>
@@ -540,16 +540,11 @@ export const MaintenancePage: React.FC = () => {
       {/* 1. Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-              Mantenimiento y Salidas
-            </h1>
-            <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600 border border-stone-200">
-              HU-10 • HU-14 • HU-16 • HU-17
-            </span>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+            Mantenimiento y salidas
+          </h1>
           <p className="mt-1 text-sm text-stone-500">
-            Control de check-outs, inspecciones de campo, órdenes de acondicionamiento y asignación a operarios.
+            Control de salidas, inspecciones, órdenes de trabajo y asignación al equipo.
           </p>
         </div>
 
@@ -558,10 +553,10 @@ export const MaintenancePage: React.FC = () => {
             type="button"
             onClick={loadOrders}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 shadow-xs transition hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 shadow-2xs transition hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>Refrescar</span>
+            <span>Actualizar</span>
           </button>
 
           <button
@@ -576,11 +571,11 @@ export const MaintenancePage: React.FC = () => {
               setCheckoutFormData(createDefaultCheckoutFormData());
               setIsCheckoutModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shadow-xs transition hover:bg-amber-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-2xs transition hover:bg-amber-100 cursor-pointer"
             title="Registrar inspección física de salida del huésped"
           >
             <FileCheck2 size={15} className="text-amber-700" />
-            <span>Check-out Huésped (HU-10)</span>
+            <span>Check-out de huésped</span>
           </button>
 
           <button
@@ -589,10 +584,10 @@ export const MaintenancePage: React.FC = () => {
               setOrderModalError(null);
               setIsOrderModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#183b32] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#122e27] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#183b32] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#122e27] cursor-pointer"
           >
             <Plus size={15} />
-            <span>Nueva Orden</span>
+            <span>Nueva orden</span>
           </button>
         </div>
       </div>
@@ -801,7 +796,7 @@ export const MaintenancePage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-stone-900">Nueva Orden de Trabajo</h3>
-                  <p className="text-[11px] text-stone-400">HU-14: Asignación y programación de tareas</p>
+                  <p className="text-[11px] text-stone-400">Asignación y programación de tareas</p>
                 </div>
               </div>
               <button
@@ -949,7 +944,7 @@ export const MaintenancePage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-stone-900">Inspección de Check-out</h3>
-                  <p className="text-[11px] text-stone-400">HU-10: Registro de salida y necesidad de acondicionamiento</p>
+                  <p className="text-[11px] text-stone-400">Registro de salida y necesidad de mantenimiento</p>
                 </div>
               </div>
               <button

@@ -1,13 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { UserPlus } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Image as ImageIcon, Loader2, Trash2, Upload, UserPlus, RotateCcw } from 'lucide-react';
 import type {
   CreatePropertyDto,
   EstadoOperativo,
   EstadoPublicacion,
   Property,
+  PropertyCoverImageDraft,
   Propietario,
 } from '../types';
 import { validateProperty } from '../services/propertyService';
+import {
+  compressCoverImageForUpload,
+  formatFileSizeKb,
+} from '../utils/imageCompression';
 import { PropietarioFormModal } from './PropietarioFormModal';
 
 interface PropertyFormModalProps {
@@ -15,7 +20,11 @@ interface PropertyFormModalProps {
   propertyToEdit?: Property | null;
   propietarios: Propietario[];
   onClose: () => void;
-  onSubmit: (dto: CreatePropertyDto, propertyId?: string) => Promise<void>;
+  onSubmit: (
+    dto: CreatePropertyDto,
+    propertyId?: string,
+    coverImageDraft?: PropertyCoverImageDraft
+  ) => Promise<void>;
   onOwnerCreated?: (propietario: Propietario) => void;
 }
 
@@ -41,6 +50,12 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [coverDraft, setCoverDraft] = useState<PropertyCoverImageDraft>({ action: 'keep' });
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
+  const [coverImageError, setCoverImageError] = useState<string | null>(null);
+  const [previewLoadError, setPreviewLoadError] = useState(false);
 
   const isEditing = !!propertyToEdit;
 
@@ -68,9 +83,75 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
     }
     setErrors({});
     setGeneralError(null);
+    setCoverDraft({ action: 'keep' });
+    setCoverImageError(null);
+    setIsCompressingImage(false);
+    setPreviewLoadError(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   }, [propertyToEdit, propietarios, isOpen]);
 
   if (!isOpen) return null;
+
+  const existingCoverUrl =
+    propertyToEdit?.imagenPortadaUrl ??
+    (propertyToEdit?.imagenPortadaPath && propertyToEdit.imagenPortadaPath.startsWith('data:')
+      ? propertyToEdit.imagenPortadaPath
+      : null);
+
+  const activePreviewUrl =
+    coverDraft.action === 'upload'
+      ? coverDraft.payload.previewUrl || null
+      : coverDraft.action === 'remove'
+      ? null
+      : existingCoverUrl;
+
+  const handleSelectCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setCoverImageError(null);
+    setPreviewLoadError(false);
+    setIsCompressingImage(true);
+    try {
+      const compressed = await compressCoverImageForUpload(file);
+      setCoverDraft({
+        action: 'upload',
+        payload: {
+          fileName: compressed.fileName,
+          mimeType: compressed.mimeType,
+          dataBase64: compressed.dataBase64,
+          previewUrl: compressed.previewUrl,
+        },
+        originalBytes: compressed.originalBytes,
+        compressedBytes: compressed.compressedBytes,
+      });
+    } catch (err: unknown) {
+      setCoverImageError(
+        err instanceof Error ? err.message : 'No se pudo procesar la imagen seleccionada.'
+      );
+    } finally {
+      setIsCompressingImage(false);
+    }
+  };
+
+  const handleRemoveCover = () => {
+    setCoverImageError(null);
+    setPreviewLoadError(false);
+    if (existingCoverUrl) {
+      setCoverDraft({ action: 'remove' });
+    } else {
+      setCoverDraft({ action: 'keep' });
+    }
+  };
+
+  const handleRestoreExistingCover = () => {
+    setCoverImageError(null);
+    setPreviewLoadError(false);
+    setCoverDraft({ action: 'keep' });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +177,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
 
     try {
       setIsSubmitting(true);
-      await onSubmit(dto, propertyToEdit?.id);
+      await onSubmit(dto, propertyToEdit?.id, coverDraft);
       onClose();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -144,6 +225,99 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Foto de portada */}
+          <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div>
+                <span className="block text-xs font-semibold uppercase tracking-wider text-stone-700">
+                  Foto de Portada
+                </span>
+                <p className="text-[11px] text-stone-500">
+                  JPG, PNG o WebP hasta 2 MB. Se optimiza automáticamente antes de subir.
+                </p>
+              </div>
+              {coverDraft.action === 'upload' && (
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 shrink-0">
+                  {formatFileSizeKb(coverDraft.compressedBytes)} optimizada
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3.5">
+              <div className="relative h-28 w-full sm:w-44 shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-100 flex items-center justify-center">
+                {activePreviewUrl && !previewLoadError ? (
+                  <img
+                    src={activePreviewUrl}
+                    alt={`Vista previa de portada de ${nombre || 'la propiedad'}`}
+                    className="h-full w-full object-cover"
+                    onError={() => setPreviewLoadError(true)}
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-1 text-stone-400 px-3 text-center">
+                    <ImageIcon size={24} aria-hidden="true" />
+                    <span className="text-[11px] font-medium">
+                      {coverDraft.action === 'remove' ? 'Se quitará al guardar' : 'Sin foto de portada'}
+                    </span>
+                  </div>
+                )}
+                {isCompressingImage && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/85 text-xs font-semibold text-[#183b32]">
+                    <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+                    <span>Optimizando...</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleSelectCoverFile}
+                  className="sr-only"
+                  aria-label="Seleccionar foto de portada"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSubmitting || isCompressingImage}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Upload size={14} aria-hidden="true" />
+                  <span>{activePreviewUrl ? 'Reemplazar foto' : 'Cargar foto'}</span>
+                </button>
+
+                {activePreviewUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveCover}
+                    disabled={isSubmitting || isCompressingImage}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>Quitar foto</span>
+                  </button>
+                )}
+
+                {existingCoverUrl && coverDraft.action !== 'keep' && (
+                  <button
+                    type="button"
+                    onClick={handleRestoreExistingCover}
+                    disabled={isSubmitting || isCompressingImage}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    <span>Restaurar actual</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {coverImageError && (
+              <p className="mt-2 text-xs font-medium text-red-600">{coverImageError}</p>
+            )}
+          </div>
+
           {/* Nombre */}
           <div>
             <label htmlFor="prop-nombre" className="block text-xs font-semibold uppercase tracking-wider text-stone-700 mb-1">
@@ -344,7 +518,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCompressingImage}
               className="rounded-xl bg-[#183b32] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#122e27] disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? 'Guardando...' : isEditing ? 'Guardar Cambios' : 'Crear Propiedad'}

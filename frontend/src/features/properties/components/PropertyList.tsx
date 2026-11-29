@@ -1,7 +1,34 @@
-import React from 'react';
-import { Home, Plus } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Home, Image as ImageIcon, Plus } from 'lucide-react';
 import type { Property } from '../types';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
+
+const PropertyThumbnail: React.FC<{ url?: string | null; nombre: string }> = ({
+  url,
+  nombre,
+}) => {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [url]);
+
+  return (
+    <div className="size-11 shrink-0 overflow-hidden rounded-xl border border-stone-200/80 bg-stone-100 flex items-center justify-center">
+      {url && !hasError ? (
+        <img
+          src={url}
+          alt={`Portada de ${nombre}`}
+          className="h-full w-full object-cover"
+          loading="lazy"
+          onError={() => setHasError(true)}
+        />
+      ) : (
+        <ImageIcon size={17} className="text-stone-400" aria-hidden="true" />
+      )}
+    </div>
+  );
+};
 
 interface PropertyListProps {
   properties: Property[];
@@ -117,13 +144,21 @@ export const PropertyList: React.FC<PropertyListProps> = ({
             {properties.map((property) => (
               <tr key={property.id} className="hover:bg-stone-50/50 transition-colors">
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-stone-900 truncate">{property.nombre}</div>
-                  <div className="mt-1">
-                    <TechnicalIdBadge
-                      id={property.id}
-                      code={property.codigo}
-                      badgeClassName="bg-stone-100 text-stone-900 border border-stone-200"
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PropertyThumbnail
+                      url={property.imagenPortadaUrl}
+                      nombre={property.nombre}
                     />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-stone-900 truncate">{property.nombre}</div>
+                      <div className="mt-1">
+                        <TechnicalIdBadge
+                          id={property.id}
+                          code={property.codigo}
+                          badgeClassName="bg-stone-100 text-stone-900 border border-stone-200"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </td>
                 <td className="px-4 py-3 truncate">

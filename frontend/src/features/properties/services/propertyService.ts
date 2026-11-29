@@ -2,11 +2,16 @@ import type {
   CreatePropertyDto,
   CreatePropietarioDto,
   Property,
+  PropertyCoverImageUploadInput,
   PropertyFilterParams,
   PropertyValidationResult,
   Propietario,
   UpdatePropertyDto,
 } from '../types';
+import {
+  MAX_COVER_IMAGE_BYTES,
+  normalizeCoverImageMime,
+} from '../utils/imageCompression';
 import { INITIAL_PROPERTIES_MOCK, INITIAL_PROPIETARIOS_MOCK } from './mockProperties';
 import { apiClient, ApiError } from '../../../shared/api/client';
 import { isMockMode } from '../../../shared/api/config';
@@ -52,6 +57,8 @@ export interface IPropertyService {
   createProperty(dto: CreatePropertyDto): Promise<Property>;
   updateProperty(id: string, dto: UpdatePropertyDto): Promise<Property>;
   togglePropertyActive(id: string, activa: boolean): Promise<Property>;
+  uploadPropertyCoverImage(id: string, input: PropertyCoverImageUploadInput): Promise<Property>;
+  removePropertyCoverImage(id: string): Promise<Property>;
   getPropietarios(): Promise<Propietario[]>;
   createPropietario(dto: CreatePropietarioDto): Promise<Propietario>;
   reset(): void;
@@ -244,6 +251,64 @@ class MockPropertyService implements IPropertyService {
     this.properties[index] = updated;
     return { ...updated };
   }
+
+  public async uploadPropertyCoverImage(
+    id: string,
+    input: PropertyCoverImageUploadInput
+  ): Promise<Property> {
+    const index = this.properties.findIndex((p) => p.id === id);
+    if (index === -1) {
+      throw new Error(`Propiedad no encontrada con ID: ${id}`);
+    }
+
+    const mime = normalizeCoverImageMime(input.mimeType, input.fileName);
+    if (mime !== 'image/jpeg' && mime !== 'image/png' && mime !== 'image/webp') {
+      throw new Error('Formato de imagen no permitido. Solo se admiten archivos JPG, PNG o WebP.');
+    }
+
+    const cleanBase64 = (input.dataBase64 || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+    if (!cleanBase64) {
+      throw new Error('El contenido de la imagen es obligatorio.');
+    }
+
+    const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
+    if (estimatedBytes > MAX_COVER_IMAGE_BYTES) {
+      throw new Error('La imagen supera el límite máximo permitido de 2 MB.');
+    }
+
+    const ext = mime === 'image/webp' ? 'webp' : mime === 'image/png' ? 'png' : 'jpg';
+    const current = this.properties[index];
+    const objectPath = `properties/${id}/mock-${Date.now()}.${ext}`;
+    const previewUrl = input.previewUrl || `data:${mime};base64,${cleanBase64}`;
+
+    const updated: Property = {
+      ...current,
+      imagenPortadaPath: objectPath,
+      imagenPortadaUrl: previewUrl,
+      actualizadoEn: new Date().toISOString(),
+    };
+
+    this.properties[index] = updated;
+    return { ...updated };
+  }
+
+  public async removePropertyCoverImage(id: string): Promise<Property> {
+    const index = this.properties.findIndex((p) => p.id === id);
+    if (index === -1) {
+      throw new Error(`Propiedad no encontrada con ID: ${id}`);
+    }
+
+    const current = this.properties[index];
+    const updated: Property = {
+      ...current,
+      imagenPortadaPath: null,
+      imagenPortadaUrl: null,
+      actualizadoEn: new Date().toISOString(),
+    };
+
+    this.properties[index] = updated;
+    return { ...updated };
+  }
 }
 
 export { MockPropertyService };
@@ -300,6 +365,26 @@ export class ApiPropertyService implements IPropertyService {
     return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}/activa`, {
       method: 'PATCH',
       body: JSON.stringify({ activa }),
+    });
+  }
+
+  public async uploadPropertyCoverImage(
+    id: string,
+    input: PropertyCoverImageUploadInput
+  ): Promise<Property> {
+    return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}/imagen-portada`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        fileName: input.fileName,
+        mimeType: input.mimeType,
+        dataBase64: input.dataBase64,
+      }),
+    });
+  }
+
+  public async removePropertyCoverImage(id: string): Promise<Property> {
+    return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}/imagen-portada`, {
+      method: 'DELETE',
     });
   }
 

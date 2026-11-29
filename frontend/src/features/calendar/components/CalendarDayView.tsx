@@ -168,7 +168,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
               No hay reservas programadas para este día
             </p>
             <p className="text-xs text-stone-500 mt-1 max-w-md mx-auto">
-              La noche del {formatDisplayDate(currentDateStr)} se encuentra liberada en el álgebra de intervalos semiabiertos [ingreso, salida) para registrar una nueva reserva.
+              La fecha {formatDisplayDate(currentDateStr)} está disponible para registrar una nueva reserva.
             </p>
           </div>
         )}

@@ -290,7 +290,7 @@ export const CalendarPage: React.FC = () => {
             Calendario de Disponibilidad
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Ocupación en tiempo real por inmueble con intervalos [ingreso, salida) y trazabilidad de reservas.
+            Disponibilidad y ocupación por inmueble según fechas de ingreso y salida.
           </p>
         </div>
 

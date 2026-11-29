@@ -35,9 +35,28 @@ export interface Property {
   precioBaseNoche?: number;
   precioLimpieza?: number;
   moneda: string;
+  imagenPortadaPath?: string | null;
+  imagenPortadaUrl?: string | null;
   creadoEn: string;
   actualizadoEn: string;
 }
+
+export interface PropertyCoverImageUploadInput {
+  fileName: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  dataBase64: string;
+  previewUrl?: string;
+}
+
+export type PropertyCoverImageDraft =
+  | { action: 'keep' }
+  | {
+      action: 'upload';
+      payload: PropertyCoverImageUploadInput;
+      originalBytes: number;
+      compressedBytes: number;
+    }
+  | { action: 'remove' };
 
 export interface CreatePropertyDto {
   nombre: string;

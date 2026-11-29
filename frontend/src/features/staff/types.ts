@@ -1,12 +1,24 @@
-export type StaffRole = 'ADMINISTRADOR' | 'OPERADOR';
+export type StaffRole = 'ADMINISTRADOR' | 'OPERADOR' | 'PROPIETARIO' | 'CLIENTE';
 
 export interface DomainUsuarioSummary {
   id: string;
+  codigo?: string | null;
   nombre: string;
   email: string;
   telefono: string | null;
   rol: 'ADMIN' | 'OPERADOR' | 'PROPIETARIO';
   activo: boolean;
+  propiedadesCount?: number;
+}
+
+export interface AvailableOwnerOption {
+  id: string;
+  codigo?: string | null;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  activo: boolean;
+  propiedadesCount: number;
 }
 
 export interface StaffUser {
@@ -29,6 +41,7 @@ export interface CreateStaffDto {
   rol: StaffRole;
   cargo?: string;
   telefono?: string;
+  usuarioId?: string;
 }
 
 export interface StaffListResponse {
@@ -37,4 +50,25 @@ export interface StaffListResponse {
 
 export interface StaffSingleResponse {
   data: StaffUser;
+}
+
+export interface AvailableOwnersResponse {
+  data: AvailableOwnerOption[];
+}
+
+export interface UpdatePasswordResponse {
+  data: {
+    id: string;
+    email: string;
+    message: string;
+  };
+}
+
+export interface DeleteStaffResponse {
+  data: {
+    id: string;
+    mode: 'DELETED' | 'REVOKED';
+    isActive?: boolean;
+    message: string;
+  };
 }

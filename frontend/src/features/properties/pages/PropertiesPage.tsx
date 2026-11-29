@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle, Plus } from 'lucide-react';
 import type {
   CreatePropertyDto,
   Property,
+  PropertyCoverImageDraft,
   PropertyFilterParams,
   Propietario,
 } from '../types';
@@ -83,20 +84,59 @@ export const PropertiesPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  // Handle Form Submit (Create or Edit)
-  const handleFormSubmit = async (dto: CreatePropertyDto, propertyId?: string) => {
+  // Handle Form Submit (Create or Edit + Cover Image)
+  const handleFormSubmit = async (
+    dto: CreatePropertyDto,
+    propertyId?: string,
+    coverImageDraft?: PropertyCoverImageDraft
+  ) => {
     if (!canManageProperties) {
       showError('No dispone de permisos para registrar o modificar propiedades.');
       return;
     }
-    if (propertyId) {
-      await propertyService.updateProperty(propertyId, dto);
-      showSuccess(`Propiedad "${dto.nombre}" actualizada con éxito.`);
-    } else {
-      const created = await propertyService.createProperty(dto);
-      showSuccess(`Propiedad "${created.nombre}" registrada correctamente con código ${created.id}.`);
+
+    const saved = propertyId
+      ? await propertyService.updateProperty(propertyId, dto)
+      : await propertyService.createProperty(dto);
+
+    let imageError: string | null = null;
+    if (coverImageDraft?.action === 'upload') {
+      try {
+        await propertyService.uploadPropertyCoverImage(saved.id, coverImageDraft.payload);
+      } catch (err: unknown) {
+        imageError =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo actualizar la foto de portada.';
+      }
+    } else if (coverImageDraft?.action === 'remove') {
+      try {
+        await propertyService.removePropertyCoverImage(saved.id);
+      } catch (err: unknown) {
+        imageError =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo eliminar la foto de portada.';
+      }
     }
+
     await loadData();
+
+    if (imageError) {
+      setSuccessMessage(null);
+      showError(
+        propertyId
+          ? `Se guardaron los datos de "${saved.nombre}", pero falló la actualización de la foto de portada (se conserva la imagen anterior): ${imageError}`
+          : `La propiedad "${saved.nombre}" se registró, pero no se pudo subir la foto de portada: ${imageError}`
+      );
+      return;
+    }
+
+    if (propertyId) {
+      showSuccess(`Propiedad "${saved.nombre}" actualizada con éxito.`);
+    } else {
+      showSuccess(`Propiedad "${saved.nombre}" registrada correctamente con código ${saved.id}.`);
+    }
   };
 
   // Handle Toggle Active
