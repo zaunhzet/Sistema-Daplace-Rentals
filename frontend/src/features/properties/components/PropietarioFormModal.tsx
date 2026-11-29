@@ -84,7 +84,7 @@ export const PropietarioFormModal: React.FC<PropietarioFormModalProps> = ({
                 Registrar Nuevo Propietario
               </h2>
               <p className="text-[11px] text-stone-500">
-                Actor de dominio transaccional (rol PROPIETARIO)
+                Datos de contacto para asignación de propiedades
               </p>
             </div>
           </div>

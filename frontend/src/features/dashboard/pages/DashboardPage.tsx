@@ -152,11 +152,11 @@ export const DashboardPage: React.FC = () => {
             Dashboard Operativo y Financiero
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Estado operativo del {formatDisplayDate(fechaHoy)} y flujo financiero de{' '}
+            Resumen operativo del {formatDisplayDate(fechaHoy)} y balance financiero de{' '}
             <strong>
               {mesLabel} {selectedAnio}
-            </strong>{' '}
-            con datos reales persistidos.
+            </strong>
+            .
           </p>
         </div>
 

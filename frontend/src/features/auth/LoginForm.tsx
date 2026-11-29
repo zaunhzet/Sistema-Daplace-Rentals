@@ -295,7 +295,7 @@ export function LoginForm() {
 
         {/* Nota técnica al pie */}
         <p className="text-center text-xs text-stone-400">
-          Daplace Rentals &bull; Arquitectura transaccional de gobernanza de datos
+          Daplace Rentals &bull; Panel de gestión inmobiliaria
         </p>
       </div>
     </div>

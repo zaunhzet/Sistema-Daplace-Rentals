@@ -1,5 +1,5 @@
-import React from 'react';
-import { ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Image as ImageIcon, ShieldCheck } from 'lucide-react';
 import type { Property, Propietario } from '../types';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
 import { getPropertyColor } from '../../../shared/utils/propertyColor';
@@ -23,6 +23,12 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   onToggleActive,
   canManage = true,
 }) => {
+  const [imageLoadError, setImageLoadError] = useState(false);
+
+  useEffect(() => {
+    setImageLoadError(false);
+  }, [property?.id, property?.imagenPortadaUrl]);
+
   if (!isOpen || !property) return null;
 
   const propertyColor = getPropertyColor(property);
@@ -91,6 +97,23 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
 
         {/* Content Body */}
         <div className="mt-6 space-y-6">
+          {/* Cover Photo */}
+          <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-stone-100 h-48 sm:h-56 w-full flex items-center justify-center">
+            {property.imagenPortadaUrl && !imageLoadError ? (
+              <img
+                src={property.imagenPortadaUrl}
+                alt={`Foto de portada de ${property.nombre}`}
+                className="h-full w-full object-cover"
+                onError={() => setImageLoadError(true)}
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-1.5 text-stone-400">
+                <ImageIcon size={28} aria-hidden="true" />
+                <span className="text-xs font-medium">Sin foto de portada</span>
+              </div>
+            )}
+          </div>
+
           {/* Status & publication summary */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-stone-200 bg-stone-50/50 p-4">
@@ -166,11 +189,11 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs text-emerald-950">
             <p className="font-semibold text-emerald-900 flex items-center gap-1.5 mb-1">
               <ShieldCheck size={16} aria-hidden="true" />
-              <span>Regla de Inmunidad y Trazabilidad (Gobernanza)</span>
+              <span>Conservación de historial</span>
             </p>
             <p className="leading-5 text-emerald-900/90">
-              Las propiedades no se eliminan físicamente para proteger el histórico transaccional de reservas, pagos y
-              garantías asociadas. Si el inmueble deja de estar en operación comercial, utilice la desactivación lógica.
+              Las propiedades no se eliminan físicamente para proteger el historial de reservas, pagos y
+              garantías asociadas. Si el inmueble deja de operar, utiliza la desactivación.
             </p>
           </div>
         </div>

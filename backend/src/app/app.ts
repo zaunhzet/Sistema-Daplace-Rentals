@@ -30,6 +30,7 @@ import type { ExpirationClock } from '../modules/reservations/expirationClock.js
 import { authRoutes } from '../modules/auth/auth.routes.js';
 import { AuthError } from '../modules/auth/auth.service.js';
 import type { AccessTokenPayload, IAuthRepository } from '../modules/auth/auth.types.js';
+import type { IPropertyImageStorage } from '../shared/propertyImageStorage.js';
 
 type ReadinessCheck = () => Promise<void>;
 
@@ -40,6 +41,7 @@ export interface BuildAppOptions {
   expirationPolicyProvider?: ExpirationPolicyProvider;
   expirationClock?: ExpirationClock;
   authRepository?: IAuthRepository;
+  propertyImageStorage?: IPropertyImageStorage;
   jwtSecret?: string;
   allowedOrigins?: string[];
   secureCookies?: boolean;
@@ -373,7 +375,7 @@ export function buildApp(
     const expirationPolicyProvider = options.expirationPolicyProvider;
     const expirationClock = options.expirationClock;
 
-    app.register(registerPropertiesRoutes(prisma));
+    app.register(registerPropertiesRoutes(prisma, options.propertyImageStorage));
     app.register(registerGuestsRoutes(prisma));
     app.register(registerReservationsRoutes(prisma, politicaProvider, expirationPolicyProvider, expirationClock));
     app.register(registerCalendarRoutes(prisma));

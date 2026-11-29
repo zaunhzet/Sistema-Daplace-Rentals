@@ -172,7 +172,7 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
               Registrar Solicitud de Reserva
             </h2>
             <p className="text-xs text-stone-500 mt-1">
-              Inicia en estado preliminar SOLICITADA. Comprueba disponibilidad e intervalos [ingreso, salida).
+              Inicia como solicitud pendiente y valida la disponibilidad de fechas.
             </p>
           </div>
           <button
@@ -302,7 +302,7 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
 
           {nights > 0 && (
             <div className="rounded-xl bg-stone-100 p-2.5 text-xs text-stone-700 flex items-center justify-between">
-              <span>Intervalo semiabierto [ingreso, salida):</span>
+              <span>Duración de la estancia:</span>
               <span className="font-bold text-[#183b32]">{nights} noche{nights > 1 ? 's' : ''}</span>
             </div>
           )}
