@@ -29,7 +29,9 @@ export interface MovimientoGarantia {
 
 export interface Guarantee {
   id: string;
+  codigo?: string;
   reservaId: string;
+  reservaCodigo?: string;
   propiedadId: string;
   propiedadNombre: string;
   huespedId: string;

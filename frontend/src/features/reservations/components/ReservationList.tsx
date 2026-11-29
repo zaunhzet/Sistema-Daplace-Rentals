@@ -3,6 +3,7 @@ import { CalendarCheck, Plus } from 'lucide-react';
 import type { Reservation } from '../types';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
 import { formatNights, formatChannelLabel, formatDisplayDate } from '../../../shared/utils/stayFormatters';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface ReservationListProps {
   reservations: Reservation[];
@@ -111,7 +112,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 <td className="px-4 py-3">
                   <TechnicalIdBadge
                     id={r.id}
-                    code={r.codigo}
+                    code={reservationDisplayCode(r)}
                     badgeClassName="bg-stone-100 text-stone-900 border border-stone-200"
                   />
                   <div className="text-[10px] text-stone-500 uppercase tracking-wider mt-0.5">

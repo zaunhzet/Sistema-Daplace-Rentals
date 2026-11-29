@@ -19,11 +19,17 @@ import {
 } from '../../../shared/money';
 import { apiClient, ApiError } from '../../../shared/api/client';
 import { isMockMode } from '../../../shared/api/config';
+import { paymentDisplayCode } from '../../../shared/utils/displayCodes';
 
 export function computeTestAccountIdentity(rawRef?: string | null): { mask: string | null; identity: string | null } {
   if (!rawRef || typeof rawRef !== 'string') return { mask: null, identity: null };
   const trimmed = rawRef.trim();
   if (!trimmed) return { mask: null, identity: null };
+
+  if (/^\d{4}$/.test(trimmed)) {
+    const mask = `****${trimmed}`;
+    return { mask, identity: `MASK:${mask}` };
+  }
 
   // 1. Si contiene asteriscos, validar formato estricto documentado: ****DDDD
   if (trimmed.includes('*')) {
@@ -158,6 +164,7 @@ export class MockPaymentService implements IPaymentService {
       result = result.filter(
         (p) =>
           p.id.toLowerCase().includes(q) ||
+          paymentDisplayCode(p).toLowerCase().includes(q) ||
           p.reservaId.toLowerCase().includes(q) ||
           p.propiedadNombre.toLowerCase().includes(q) ||
           p.huespedNombre.toLowerCase().includes(q) ||
@@ -339,6 +346,7 @@ export class MockPaymentService implements IPaymentService {
     const newPayment: Payment = {
       id: pagoId,
       reservaId: reservation.id,
+      reservaCodigo: reservation.codigo,
       propiedadId: reservation.propiedadId,
       propiedadNombre: reservation.propiedadNombre,
       huespedId: reservation.huespedId,

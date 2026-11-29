@@ -5,6 +5,7 @@ import type { Reservation } from '../../reservations';
 import { ReservationCombobox } from '../../reservations/components/ReservationCombobox';
 import { formatMoney, validateMoneyInput } from '../../../shared/money';
 import { formatDisplayDate } from '../../../shared/utils/stayFormatters';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface GuaranteeFormModalProps {
   isOpen: boolean;
@@ -154,7 +155,7 @@ export const GuaranteeFormModal: React.FC<GuaranteeFormModalProps> = ({
                 <div>
                   <span className="text-stone-500">Reserva:</span>{' '}
                   <strong className="text-stone-800 font-mono">
-                    {selectedReservation.codigo || selectedReservation.id}
+                    {reservationDisplayCode(selectedReservation)}
                   </strong>
                 </div>
                 <div>

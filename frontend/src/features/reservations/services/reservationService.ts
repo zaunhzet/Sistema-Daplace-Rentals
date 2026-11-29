@@ -15,6 +15,7 @@ import { propertyService } from '../../properties/services/propertyService';
 import { guestService } from '../../guests/services/guestService';
 import { apiClient, ApiError } from '../../../shared/api/client';
 import { isMockMode } from '../../../shared/api/config';
+import { findTurnoverConflict } from './turnoverConflict';
 
 /**
  * Calcula la cantidad de noches para el intervalo semiabierto [ingreso, salida).
@@ -348,6 +349,9 @@ class MockReservationService implements IReservationService {
       throw new Error(availability.motivo || 'El inmueble no está disponible en las fechas solicitadas.');
     }
 
+    const turnoverError = findTurnoverConflict(dto, this.reservations);
+    if (turnoverError) throw new Error(turnoverError);
+
     const [propiedad, guest] = await Promise.all([
       propertyService.getPropertyById(dto.propiedadId),
       guestService.getGuestById(dto.huespedId),
@@ -429,6 +433,13 @@ class MockReservationService implements IReservationService {
       );
     }
 
+    const turnoverError = findTurnoverConflict({
+      ...current,
+      ingreso: dto.ingreso,
+      salida: dto.salida,
+    }, this.reservations, current.id);
+    if (turnoverError) throw new Error(turnoverError);
+
     const noches = calculateNights(dto.ingreso, dto.salida);
     const updated: Reservation = {
       ...current,
@@ -491,6 +502,9 @@ class MockReservationService implements IReservationService {
         `No se puede confirmar: ${availability.motivo || 'Existe un conflicto de solape con otra reserva.'}`
       );
     }
+
+    const turnoverError = findTurnoverConflict(current, this.reservations, current.id);
+    if (turnoverError) throw new Error(turnoverError);
 
     const updated: Reservation = {
       ...current,

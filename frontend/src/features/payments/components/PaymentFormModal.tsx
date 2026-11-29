@@ -5,6 +5,7 @@ import type { Reservation } from '../../reservations';
 import { ReservationCombobox } from '../../reservations/components/ReservationCombobox';
 import { formatMoney, validateMoneyInput } from '../../../shared/money';
 import { formatDisplayDate } from '../../../shared/utils/stayFormatters';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface PaymentFormModalProps {
   isOpen: boolean;
@@ -199,33 +200,36 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="relative w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-6 sm:p-8 shadow-xl">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-5 top-5 rounded-full p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition-colors"
-          aria-label="Cerrar modal"
-        >
-          <X size={18} />
-        </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xl">
+        <div className="relative shrink-0 px-6 pb-4 pt-6 sm:px-8 sm:pt-8">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-5 top-5 rounded-full p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition-colors"
+            aria-label="Cerrar modal"
+          >
+            <X size={18} />
+          </button>
 
-        <div className="mb-6">
-          <h3 className="text-xl font-bold text-stone-900">Registrar Abono o Adelanto</h3>
-          <p className="text-xs text-stone-600 mt-0.5">
-            El pago se registrará en estado inicial <strong className="text-amber-800">PENDIENTE_CONCILIACION</strong>{' '}
-            hasta su conciliación formal con el extracto bancario.
-          </p>
+          <div className="pr-7">
+            <h3 className="text-xl font-bold text-stone-900">Registrar Abono o Adelanto</h3>
+            <p className="text-xs text-stone-600 mt-0.5">
+              El pago se registrará en estado inicial <strong className="text-amber-800">PENDIENTE_CONCILIACION</strong>{' '}
+              hasta su conciliación formal con el extracto bancario.
+            </p>
+          </div>
         </div>
 
-        {errors.form && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
-            <AlertCircle size={16} className="mt-0.5 shrink-0" />
-            <span>{errors.form}</span>
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-4 sm:px-8">
+            {errors.form && (
+              <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                <span>{errors.form}</span>
+              </div>
+            )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
           {/* Selección de Reserva con búsqueda remota */}
           <div>
             <ReservationCombobox
@@ -246,7 +250,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
                 <div>
                   <span className="text-stone-500">Reserva:</span>{' '}
                   <strong className="text-stone-800 font-mono">
-                    {selectedReservation.codigo || selectedReservation.id}
+                    {reservationDisplayCode(selectedReservation)}
                   </strong>
                 </div>
                 <div>
@@ -546,7 +550,8 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
           </div>
 
           {/* Botones de acción */}
-          <div className="flex justify-end gap-3 pt-3">
+          </div>
+          <div className="flex shrink-0 justify-end gap-3 border-t border-stone-200 bg-white px-6 py-4 sm:px-8">
             <button
               type="button"
               onClick={onClose}

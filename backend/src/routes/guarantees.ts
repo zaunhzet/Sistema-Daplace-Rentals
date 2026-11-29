@@ -121,6 +121,8 @@ export function isMatchingGuaranteeMovementPayload(
  * Mapea una Garantía de Prisma al contrato esperado por el Frontend.
  */
 export function formatGuaranteeResponse(garantia: any) {
+  const reservaCodigo = garantia.reserva?.codigo || undefined;
+  const codigoSuffix = /^RSV-(.+)$/i.exec(reservaCodigo || '')?.[1];
   const movimientos = (garantia.movimientos || []).map((m: any) => ({
     id: m.id,
     garantiaId: m.garantiaId,
@@ -138,7 +140,9 @@ export function formatGuaranteeResponse(garantia: any) {
 
   return {
     id: garantia.id,
+    codigo: codigoSuffix ? `GAR-${codigoSuffix}` : undefined,
     reservaId: garantia.reservaId,
+    reservaCodigo,
     propiedadId: garantia.reserva?.propiedadId || garantia.reserva?.propiedad?.id || '',
     propiedadNombre: garantia.reserva?.propiedad?.nombre || '',
     huespedId: garantia.reserva?.huespedId || garantia.reserva?.huesped?.id || '',
@@ -198,9 +202,11 @@ export function registerGuaranteesRoutes(prisma: PrismaClient): FastifyPluginAsy
 
       if (search && search.trim()) {
         const term = search.trim();
+        const reservaTerm = /^GAR-/i.test(term) ? `RSV-${term.slice(4)}` : term;
         where.reserva = {
           ...(where.reserva as Prisma.ReservaWhereInput),
           OR: [
+            { codigo: { contains: reservaTerm, mode: 'insensitive' } },
             { huesped: { nombreCompleto: { contains: term, mode: 'insensitive' } } },
             { propiedad: { nombre: { contains: term, mode: 'insensitive' } } },
           ],
@@ -267,14 +273,25 @@ export function registerGuaranteesRoutes(prisma: PrismaClient): FastifyPluginAsy
     // 3. Obtener garantía de una reserva
     app.get<{
       Params: { id: string };
-    }>('/api/reservas/:id/garantia', { preHandler: authGuard }, async (request, reply) => {
+    }>('/api/reservas/:id/garantia', { preHandler: requireAuth(['ADMIN', 'OPERADOR', 'PROPIETARIO']) }, async (request, reply) => {
       const { id: reservaId } = request.params;
 
-      const reserva = await prisma.reserva.findUnique({ where: { id: reservaId } });
+      const reserva = await prisma.reserva.findUnique({
+        where: { id: reservaId },
+        include: { propiedad: { select: { propietarioId: true } } },
+      });
       if (!reserva) {
         return reply.status(404).send({
           error: { code: 'NOT_FOUND', message: `La reserva "${reservaId}" no existe.`, requestId: request.id },
         });
+      }
+
+      if (request.user?.rol === 'PROPIETARIO') {
+        if (!request.user.usuarioId || reserva.propiedad.propietarioId !== request.user.usuarioId) {
+          return reply.status(403).send({
+            error: { code: 'FORBIDDEN', message: 'No tiene autorización para consultar la garantía de esta reserva.', requestId: request.id },
+          });
+        }
       }
 
       const garantia = await prisma.garantia.findUnique({
@@ -303,7 +320,8 @@ export function registerGuaranteesRoutes(prisma: PrismaClient): FastifyPluginAsy
         });
       }
 
-      return reply.send({ data: formatGuaranteeResponse(garantia) });
+      const data = formatGuaranteeResponse(garantia);
+      return reply.send({ data: request.user?.rol === 'PROPIETARIO' ? { ...data, movimientos: [] } : data });
     });
 
     // 4. Crear garantía inicial con movimiento de RECEPCIÓN atómico (HU-06)

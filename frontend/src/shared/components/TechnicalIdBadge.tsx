@@ -40,7 +40,7 @@ export const TechnicalIdBadge: React.FC<TechnicalIdBadgeProps> = ({
     <div className={`inline-flex items-center gap-1.5 ${className}`}>
       <span
         className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold tracking-wide shadow-2xs ${badgeClassName}`}
-        title={code ? `Código comercial: ${code} (ID técnico: ${id})` : `ID técnico: ${id}`}
+        title={code ? `Código: ${code}` : 'Identificador técnico'}
       >
         {displayText}
       </span>
@@ -49,8 +49,8 @@ export const TechnicalIdBadge: React.FC<TechnicalIdBadgeProps> = ({
           type="button"
           onClick={handleCopy}
           className="rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition-colors cursor-pointer"
-          title={copied ? '¡ID técnico copiado!' : `Copiar ID técnico (${id})`}
-          aria-label={`Copiar ID técnico: ${id}`}
+          title={copied ? '¡ID técnico copiado!' : 'Copiar ID técnico'}
+          aria-label="Copiar ID técnico"
         >
           {copied ? (
             <Check size={12} className="text-emerald-600 animate-in fade-in duration-150" />

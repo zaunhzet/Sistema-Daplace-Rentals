@@ -106,9 +106,6 @@ export const GuestsPage: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Gestión de Huéspedes
           </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Directorio de huéspedes, validación de contacto y consulta de reservas relacionadas.
-          </p>
         </div>
 
         <div>

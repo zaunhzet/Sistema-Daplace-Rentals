@@ -230,9 +230,6 @@ export const ReservationsPage: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Gestión de Reservas
           </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Solicitudes, confirmación y reprogramación de estancias con intervalos [ingreso, salida) y prevención de solape.
-          </p>
         </div>
 
         <div>

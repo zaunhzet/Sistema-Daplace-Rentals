@@ -9,6 +9,8 @@ import type {
 } from '../types';
 import { apiClient, ApiError } from '../../../shared/api/client';
 import { isMockMode } from '../../../shared/api/config';
+import { propertyService } from '../../properties/services/propertyService';
+import { reservationService } from '../../reservations/services/reservationService';
 
 export const MOCK_ORDERS: MaintenanceOrder[] = [
   {
@@ -145,10 +147,11 @@ class MaintenanceService {
 
   public async createOrder(dto: CreateOrderDto): Promise<MaintenanceOrder> {
     if (isMockMode()) {
+      const property = await propertyService.getPropertyById(dto.propiedadId);
       const newOrder: MaintenanceOrder = {
         id: `ord-mock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         propiedadId: dto.propiedadId,
-        propiedadNombre: dto.propiedadId === 'prop-01' ? 'Departamento Miraflores' : 'Inmueble Seleccionado',
+        propiedadNombre: property?.nombre || 'Inmueble seleccionado',
         reservaId: dto.reservaId || null,
         titulo: dto.titulo,
         descripcion: dto.descripcion,
@@ -183,10 +186,11 @@ class MaintenanceService {
 
   public async registerCheckout(dto: CheckoutInspectionDto): Promise<CheckoutResponse['data']> {
     if (isMockMode()) {
+      const reservation = await reservationService.getReservationById(dto.reservaId);
       let createdOrder: MaintenanceOrder | null = null;
       if (!dto.conforme || dto.generarOrdenMantenimiento) {
         createdOrder = await this.createOrder({
-          propiedadId: 'prop-01',
+          propiedadId: reservation?.propiedadId || 'prop-01',
           reservaId: dto.reservaId,
           titulo: !dto.conforme ? 'Incidencia Reportada en Salida' : 'Acondicionamiento Post-Salida',
           descripcion: dto.descripcionTrabajo || dto.observaciones || 'Inspección de salida',

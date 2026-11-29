@@ -135,9 +135,6 @@ export const PropertiesPage: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Gestión de Propiedades
           </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Catálogo y control operativo de inmuebles con vinculación de propietarios y gobernanza de datos.
-          </p>
         </div>
 
         {canManageProperties && (

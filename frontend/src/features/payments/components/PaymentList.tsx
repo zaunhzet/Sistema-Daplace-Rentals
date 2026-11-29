@@ -2,6 +2,8 @@ import React from 'react';
 import { CheckCircle2, AlertCircle, Ban, Eye, Check } from 'lucide-react';
 import type { Payment } from '../types';
 import { formatMoney } from '../../../shared/money';
+import { paymentDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
+import { PaymentRecipientBadge } from './PaymentRecipientBadge';
 
 interface PaymentListProps {
   payments: Payment[];
@@ -36,7 +38,7 @@ export const PaymentList: React.FC<PaymentListProps> = ({
               <th className="py-2.5 px-3">CÓDIGO / FECHA</th>
               <th className="py-2.5 px-3">RESERVA / PROPIEDAD</th>
               <th className="py-2.5 px-3">HUÉSPED</th>
-              <th className="py-2.5 px-3">CONCEPTO / MEDIO</th>
+              <th className="py-2.5 px-3">CONCEPTO / RECIBE</th>
               <th className="py-2.5 px-3">REFERENCIA</th>
               <th className="py-2.5 px-3 text-right">IMPORTE</th>
               <th className="py-2.5 px-3 text-center">ESTADO</th>
@@ -48,14 +50,14 @@ export const PaymentList: React.FC<PaymentListProps> = ({
               <tr key={p.id} className="hover:bg-stone-50/60 transition-colors">
                 {/* Código y Fecha */}
                 <td className="py-2.5 px-3">
-                  <div className="font-mono font-bold text-stone-800">{p.id}</div>
+                  <div className="font-mono font-bold text-stone-800">{paymentDisplayCode(p)}</div>
                   <div className="text-[11px] text-stone-500">{p.fechaPago}</div>
                 </td>
 
                 {/* Reserva y Propiedad */}
                 <td className="py-2.5 px-3">
                   <div className="font-semibold text-stone-900 truncate max-w-[140px]">{p.propiedadNombre}</div>
-                  <div className="font-mono text-[11px] text-stone-500">Reserva: {p.reservaId}</div>
+                  <div className="font-mono text-[11px] text-stone-500">Reserva: {reservationDisplayCode({ id: p.reservaId, codigo: p.reservaCodigo })}</div>
                 </td>
 
                 {/* Huésped */}
@@ -69,6 +71,9 @@ export const PaymentList: React.FC<PaymentListProps> = ({
                     {p.concepto}
                   </span>
                   <div className="text-[11px] text-stone-500 mt-0.5">{p.metodoPago}</div>
+                  <div className="mt-1">
+                    <PaymentRecipientBadge beneficiarioTipo={p.beneficiarioTipo || p.beneficiario} beneficiarioNombre={p.beneficiarioNombre} />
+                  </div>
                 </td>
 
                 {/* Referencia */}
