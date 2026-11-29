@@ -100,7 +100,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               <th scope="col" className="px-4 py-2.5">Código / Origen</th>
               <th scope="col" className="px-4 py-2.5">Propiedad</th>
               <th scope="col" className="px-4 py-2.5">Huésped</th>
-              <th scope="col" className="px-4 py-2.5">Estancia [ingreso, salida)</th>
+              <th scope="col" className="px-4 py-2.5">Fechas de estancia</th>
               <th scope="col" className="px-4 py-2.5">Estado</th>
               <th scope="col" className="px-4 py-2.5 text-right">Monto</th>
               <th scope="col" className="px-4 py-2.5 text-right">Acciones</th>

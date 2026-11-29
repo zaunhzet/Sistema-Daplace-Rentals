@@ -79,7 +79,7 @@ export const AuditConsoleModal: React.FC<AuditConsoleModalProps> = ({ isOpen, on
             <div>
               <h2 className="text-lg font-bold text-stone-900">Bitácora Central de Auditoría</h2>
               <p className="text-xs text-stone-500">
-                Trazabilidad inmutable de mutaciones operativas y financieras (HU-20)
+                Registro de movimientos operativos y financieros
               </p>
             </div>
           </div>

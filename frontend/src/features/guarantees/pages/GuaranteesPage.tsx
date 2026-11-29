@@ -229,7 +229,7 @@ export const GuaranteesPage: React.FC = () => {
             Control de Garantías
           </h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            Custodia separada de depósitos, libro inmutable de retenciones por daños y reembolsos a huéspedes.
+            Custodia separada de depósitos, retenciones por daños y devoluciones a huéspedes.
           </p>
         </div>
 
@@ -268,9 +268,9 @@ export const GuaranteesPage: React.FC = () => {
       <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-3 text-xs text-stone-600 flex items-start gap-2.5">
         <ShieldCheck size={16} className="text-[#183b32] shrink-0 mt-0.5" />
         <div className="leading-relaxed">
-          <strong className="text-stone-800 font-semibold">Fondos en Custodia Independiente:</strong> Las garantías
-          recibidas no constituyen ingresos por alquiler. Cada retención o devolución se registra
-          como un movimiento inmutable cuyo saldo disponible no puede ser sobregirado.
+          <strong className="text-stone-800 font-semibold">Fondos en custodia:</strong> Las garantías recibidas no se
+          contabilizan como ingresos de alquiler. Cada retención o devolución actualiza el saldo disponible sin
+          permitir sobregiros.
         </div>
       </div>
 

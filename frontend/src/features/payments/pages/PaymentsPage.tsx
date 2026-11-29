@@ -340,11 +340,11 @@ export const PaymentsPage: React.FC = () => {
       <div className="rounded-xl border border-stone-200/90 bg-stone-100/70 p-3 text-xs text-stone-700 flex items-start gap-2.5 shadow-2xs">
         <ShieldAlert size={16} className="text-[#5E6C5B] shrink-0 mt-0.5" />
         <div className="leading-relaxed">
-          <strong className="text-stone-900 font-semibold">Regla de Inmunidad Financiera:</strong> Únicamente los
-          abonos con estado <span className="font-semibold text-emerald-800">CONCILIADO</span> reducen el saldo deudor.
-          Los pagos <span className="font-semibold text-amber-800">PENDIENTE</span> o{' '}
-          <span className="font-semibold text-rose-800">RECHAZADO</span> no generan ingreso computable ni alteran los
-          libros. Los fondos de garantía se administran en custodia contable separada.
+          <strong className="text-stone-900 font-semibold">Criterio de conciliación:</strong> Únicamente los
+          abonos con estado <span className="font-semibold text-emerald-800">CONCILIADO</span> reducen el saldo
+          pendiente. Los pagos <span className="font-semibold text-amber-800">PENDIENTES</span> o{' '}
+          <span className="font-semibold text-rose-800">RECHAZADOS</span> no generan ingreso computable. Las garantías
+          se administran por separado.
         </div>
       </div>
 

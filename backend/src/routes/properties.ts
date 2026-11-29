@@ -1,7 +1,13 @@
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { recordAuditEvent } from '../shared/audit.js';
 import { requireAuth, resolveDomainActorFromDb } from '../shared/auth.js';
+import {
+  buildPropertyCoverObjectPath,
+  createSupabasePropertyImageStorageFromEnv,
+  validateCoverImagePayload,
+  type IPropertyImageStorage,
+} from '../shared/propertyImageStorage.js';
 
 const ALLOWED_OPERATING_STATUS = ['OPERATIVA', 'EN_MANTENIMIENTO', 'INACTIVA'] as const;
 const ALLOWED_PUBLISHING_STATUS = ['PUBLICADA', 'BORRADOR', 'PAUSADA'] as const;
@@ -9,7 +15,117 @@ const ALLOWED_CURRENCIES = ['PEN', 'USD'] as const;
 const COLOR_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{2,64}$/;
 
-export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsync {
+interface SerializablePropertyRow {
+  id: string;
+  codigo: string | null;
+  colorHex: string | null;
+  nombre: string;
+  propietarioId: string;
+  estadoOperativo: string;
+  estadoPublicacion: string;
+  direccion: string;
+  activa: boolean;
+  capacidadHuespedes: number;
+  precioBaseNoche: unknown;
+  precioLimpieza: unknown;
+  moneda: string;
+  imagenPortadaPath: string | null;
+  creadoEn: Date;
+  actualizadoEn: Date;
+  propietario?: {
+    id: string;
+    codigo?: string | null;
+    nombre: string;
+  } | null;
+}
+
+function serializeProperty(row: SerializablePropertyRow, signedUrl: string | null) {
+  return {
+    id: row.id,
+    codigo: row.codigo || undefined,
+    colorHex: row.colorHex,
+    nombre: row.nombre,
+    propietarioId: row.propietarioId,
+    propietarioCodigo: row.propietario?.codigo || undefined,
+    propietarioNombre: row.propietario?.nombre || 'Sin Propietario',
+    estadoOperativo: row.estadoOperativo,
+    estadoPublicacion: row.estadoPublicacion,
+    direccion: row.direccion,
+    activa: row.activa,
+    capacidadHuespedes: row.capacidadHuespedes,
+    precioBaseNoche: Number(row.precioBaseNoche),
+    precioLimpieza: Number(row.precioLimpieza),
+    moneda: row.moneda,
+    imagenPortadaPath: row.imagenPortadaPath ?? null,
+    imagenPortadaUrl: row.imagenPortadaPath ? signedUrl : null,
+    creadoEn: row.creadoEn.toISOString(),
+    actualizadoEn: row.actualizadoEn.toISOString(),
+  };
+}
+
+async function resolveSignedUrlSafe(
+  storage: IPropertyImageStorage,
+  objectPath: string | null | undefined,
+  log: FastifyBaseLogger
+): Promise<string | null> {
+  if (!objectPath || !storage.isConfigured()) return null;
+  try {
+    return await storage.createSignedUrl(objectPath);
+  } catch (err) {
+    log.warn({ err, objectPath }, 'No se pudo generar URL firmada para la portada de propiedad');
+    return null;
+  }
+}
+
+async function resolveSignedUrlsSafe(
+  storage: IPropertyImageStorage,
+  objectPaths: Array<string | null | undefined>,
+  log: FastifyBaseLogger
+): Promise<Map<string, string>> {
+  const validPaths = objectPaths.filter((p): p is string => typeof p === 'string' && p.length > 0);
+  if (validPaths.length === 0 || !storage.isConfigured()) {
+    return new Map();
+  }
+  try {
+    return await storage.createSignedUrls(validPaths);
+  } catch (err) {
+    log.warn({ err, count: validPaths.length }, 'No se pudieron generar URLs firmadas en lote para propiedades');
+    return new Map();
+  }
+}
+
+async function removeStorageObjectIfUnreferenced(
+  prisma: PrismaClient,
+  storage: IPropertyImageStorage,
+  objectPath: string | null | undefined,
+  log: FastifyBaseLogger,
+  context: string
+): Promise<void> {
+  if (!objectPath || !storage.isConfigured()) return;
+  try {
+    const refCount = await prisma.propiedad.count({
+      where: { imagenPortadaPath: objectPath },
+    });
+    if (refCount > 0) {
+      log.info(
+        { objectPath, refCount, context },
+        'Se omite eliminación en Storage porque el objeto continúa referenciado'
+      );
+      return;
+    }
+    await storage.remove(objectPath);
+  } catch (cleanupErr) {
+    log.warn(
+      { cleanupErr, objectPath, context },
+      'No se pudo eliminar el objeto no referenciado en Storage'
+    );
+  }
+}
+
+export function registerPropertiesRoutes(
+  prisma: PrismaClient,
+  storage: IPropertyImageStorage = createSupabasePropertyImageStorageFromEnv()
+): FastifyPluginAsync {
   return async (app) => {
     // 1. Listar propietarios disponibles
     app.get(
@@ -247,25 +363,15 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
           orderBy: { creadoEn: 'desc' },
         });
 
-        return propiedades.map((p) => ({
-          id: p.id,
-          codigo: p.codigo || undefined,
-          colorHex: p.colorHex,
-          nombre: p.nombre,
-          propietarioId: p.propietarioId,
-          propietarioCodigo: p.propietario?.codigo || undefined,
-          propietarioNombre: p.propietario?.nombre || 'Sin Propietario',
-          estadoOperativo: p.estadoOperativo,
-          estadoPublicacion: p.estadoPublicacion,
-          direccion: p.direccion,
-          activa: p.activa,
-          capacidadHuespedes: p.capacidadHuespedes,
-          precioBaseNoche: Number(p.precioBaseNoche),
-          precioLimpieza: Number(p.precioLimpieza),
-          moneda: p.moneda,
-          creadoEn: p.creadoEn.toISOString(),
-          actualizadoEn: p.actualizadoEn.toISOString(),
-        }));
+        const signedUrls = await resolveSignedUrlsSafe(
+          storage,
+          propiedades.map((p) => p.imagenPortadaPath),
+          request.log
+        );
+
+        return propiedades.map((p) =>
+          serializeProperty(p, p.imagenPortadaPath ? signedUrls.get(p.imagenPortadaPath) ?? null : null)
+        );
       }
     );
 
@@ -316,25 +422,8 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
           }
         }
 
-        return {
-          id: propiedad.id,
-          codigo: propiedad.codigo || undefined,
-          colorHex: propiedad.colorHex,
-          nombre: propiedad.nombre,
-          propietarioId: propiedad.propietarioId,
-          propietarioCodigo: propiedad.propietario?.codigo || undefined,
-          propietarioNombre: propiedad.propietario?.nombre || 'Sin Propietario',
-          estadoOperativo: propiedad.estadoOperativo,
-          estadoPublicacion: propiedad.estadoPublicacion,
-          direccion: propiedad.direccion,
-          activa: propiedad.activa,
-          capacidadHuespedes: propiedad.capacidadHuespedes,
-          precioBaseNoche: Number(propiedad.precioBaseNoche),
-          precioLimpieza: Number(propiedad.precioLimpieza),
-          moneda: propiedad.moneda,
-          creadoEn: propiedad.creadoEn.toISOString(),
-          actualizadoEn: propiedad.actualizadoEn.toISOString(),
-        };
+        const signedUrl = await resolveSignedUrlSafe(storage, propiedad.imagenPortadaPath, request.log);
+        return serializeProperty(propiedad, signedUrl);
       }
     );
 
@@ -537,25 +626,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
           return prop;
         });
 
-        return reply.status(201).send({
-          id: created.id,
-          codigo: created.codigo || undefined,
-          colorHex: created.colorHex,
-          nombre: created.nombre,
-          propietarioId: created.propietarioId,
-          propietarioCodigo: created.propietario?.codigo || undefined,
-          propietarioNombre: created.propietario?.nombre || 'Sin Propietario',
-          estadoOperativo: created.estadoOperativo,
-          estadoPublicacion: created.estadoPublicacion,
-          direccion: created.direccion,
-          activa: created.activa,
-          capacidadHuespedes: created.capacidadHuespedes,
-          precioBaseNoche: Number(created.precioBaseNoche),
-          precioLimpieza: Number(created.precioLimpieza),
-          moneda: created.moneda,
-          creadoEn: created.creadoEn.toISOString(),
-          actualizadoEn: created.actualizadoEn.toISOString(),
-        });
+        return reply.status(201).send(serializeProperty(created, null));
       }
     );
 
@@ -737,25 +808,8 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
           return prop;
         });
 
-        return {
-          id: updated.id,
-          codigo: updated.codigo || undefined,
-          colorHex: updated.colorHex,
-          nombre: updated.nombre,
-          propietarioId: updated.propietarioId,
-          propietarioCodigo: updated.propietario?.codigo || undefined,
-          propietarioNombre: updated.propietario?.nombre || 'Sin Propietario',
-          estadoOperativo: updated.estadoOperativo,
-          estadoPublicacion: updated.estadoPublicacion,
-          direccion: updated.direccion,
-          activa: updated.activa,
-          capacidadHuespedes: updated.capacidadHuespedes,
-          precioBaseNoche: Number(updated.precioBaseNoche),
-          precioLimpieza: Number(updated.precioLimpieza),
-          moneda: updated.moneda,
-          creadoEn: updated.creadoEn.toISOString(),
-          actualizadoEn: updated.actualizadoEn.toISOString(),
-        };
+        const signedUrl = await resolveSignedUrlSafe(storage, updated.imagenPortadaPath, request.log);
+        return serializeProperty(updated, signedUrl);
       }
     );
 
@@ -809,7 +863,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
             },
             include: {
               propietario: {
-                select: { id: true, nombre: true },
+                select: { id: true, codigo: true, nombre: true },
               },
             },
           });
@@ -826,21 +880,380 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
           return prop;
         });
 
-        return {
-          id: updated.id,
-          nombre: updated.nombre,
-          propietarioId: updated.propietarioId,
-          propietarioNombre: updated.propietario?.nombre || 'Sin Propietario',
-          estadoOperativo: updated.estadoOperativo,
-          estadoPublicacion: updated.estadoPublicacion,
-          direccion: updated.direccion,
-          activa: updated.activa,
-          capacidadHuespedes: updated.capacidadHuespedes,
-          precioBaseNoche: Number(updated.precioBaseNoche),
-          moneda: updated.moneda,
-          creadoEn: updated.creadoEn.toISOString(),
-          actualizadoEn: updated.actualizadoEn.toISOString(),
-        };
+        const signedUrl = await resolveSignedUrlSafe(storage, updated.imagenPortadaPath, request.log);
+        return serializeProperty(updated, signedUrl);
+      }
+    );
+
+    // 7. Subir o reemplazar foto de portada de propiedad
+    app.put<{
+      Params: { id: string };
+      Body: {
+        fileName?: string;
+        mimeType?: string;
+        dataBase64?: string;
+      };
+    }>(
+      '/api/propiedades/:id/imagen-portada',
+      {
+        preHandler: requireAuth(['ADMIN', 'OPERADOR']),
+        bodyLimit: 4 * 1024 * 1024,
+      },
+      async (request, reply) => {
+        const { id } = request.params;
+        const existing = await prisma.propiedad.findUnique({
+          where: { id },
+          include: {
+            propietario: {
+              select: { id: true, codigo: true, nombre: true },
+            },
+          },
+        });
+
+        if (!existing) {
+          return reply.status(404).send({
+            error: {
+              code: 'PROPERTY_NOT_FOUND',
+              message: `Propiedad no encontrada con ID "${id}".`,
+              requestId: request.id,
+            },
+          });
+        }
+
+        const validation = validateCoverImagePayload(request.body || {});
+        if (!validation.ok) {
+          return reply.status(400).send({
+            error: {
+              code: validation.code,
+              message: validation.message,
+              requestId: request.id,
+            },
+          });
+        }
+
+        if (!storage.isConfigured()) {
+          return reply.status(503).send({
+            error: {
+              code: 'STORAGE_NOT_CONFIGURED',
+              message: 'El almacenamiento de imágenes no está configurado en el servidor.',
+              requestId: request.id,
+            },
+          });
+        }
+
+        const actorDomainId = await resolveDomainActorFromDb(prisma, request, reply);
+        if (actorDomainId === null) return;
+        const actorLabel = request.user!.email;
+
+        const newPath = buildPropertyCoverObjectPath(existing.id, validation.extension);
+
+        // 1) Subir la nueva imagen primero: si falla, la imagen anterior queda intacta en BD y Storage
+        try {
+          await storage.upload(newPath, validation.buffer, validation.mimeType);
+        } catch (err) {
+          request.log.error({ err, propiedadId: existing.id }, 'Error al subir nueva portada a Storage');
+          return reply.status(502).send({
+            error: {
+              code: 'STORAGE_UPLOAD_FAILED',
+              message:
+                'No se pudo guardar la nueva foto de portada. La imagen anterior se ha conservado intacta.',
+              requestId: request.id,
+            },
+          });
+        }
+
+        // 2) Actualizar referencia transaccionalmente con compare-and-swap antes de borrar el objeto anterior
+        type PutTxOutcome =
+          | { status: 'NOT_FOUND' }
+          | { status: 'CONFLICT' }
+          | { status: 'UPDATED'; prop: SerializablePropertyRow; replacedPath: string | null };
+
+        let txOutcome: PutTxOutcome = { status: 'CONFLICT' };
+        try {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            txOutcome = await prisma.$transaction(async (tx): Promise<PutTxOutcome> => {
+              const current = await tx.propiedad.findUnique({
+                where: { id: existing.id },
+                select: { id: true, imagenPortadaPath: true },
+              });
+              if (!current) {
+                return { status: 'NOT_FOUND' };
+              }
+
+              const expectedPreviousPath = current.imagenPortadaPath;
+              const casResult = await tx.propiedad.updateMany({
+                where: {
+                  id: existing.id,
+                  imagenPortadaPath: expectedPreviousPath,
+                },
+                data: { imagenPortadaPath: newPath },
+              });
+
+              if (casResult.count === 0) {
+                return { status: 'CONFLICT' };
+              }
+
+              const prop = await tx.propiedad.findUnique({
+                where: { id: existing.id },
+                include: {
+                  propietario: {
+                    select: { id: true, codigo: true, nombre: true },
+                  },
+                },
+              });
+
+              if (!prop) {
+                return { status: 'NOT_FOUND' };
+              }
+
+              await recordAuditEvent(tx, {
+                entidad: 'Propiedad',
+                entidadId: prop.id,
+                accion: 'ACTUALIZAR_IMAGEN_PROPIEDAD',
+                actor: actorLabel,
+                motivo: expectedPreviousPath
+                  ? 'Reemplazo de foto de portada'
+                  : 'Carga de foto de portada',
+                detalles: {
+                  fileName: validation.fileName,
+                  mimeType: validation.mimeType,
+                  sizeBytes: validation.sizeBytes,
+                  previousPath: expectedPreviousPath,
+                  newPath,
+                },
+                requestId: request.id,
+              });
+
+              return {
+                status: 'UPDATED',
+                prop,
+                replacedPath: expectedPreviousPath,
+              };
+            });
+
+            if (txOutcome.status !== 'CONFLICT') {
+              break;
+            }
+          }
+        } catch (err) {
+          await removeStorageObjectIfUnreferenced(
+            prisma,
+            storage,
+            newPath,
+            request.log,
+            'PUT /imagen-portada rollback tras error de persistencia'
+          );
+          throw err;
+        }
+
+        if (txOutcome.status === 'NOT_FOUND') {
+          await removeStorageObjectIfUnreferenced(
+            prisma,
+            storage,
+            newPath,
+            request.log,
+            'PUT /imagen-portada propiedad eliminada durante transacción'
+          );
+          return reply.status(404).send({
+            error: {
+              code: 'PROPERTY_NOT_FOUND',
+              message: `Propiedad no encontrada con ID "${id}".`,
+              requestId: request.id,
+            },
+          });
+        }
+
+        if (txOutcome.status === 'CONFLICT') {
+          await removeStorageObjectIfUnreferenced(
+            prisma,
+            storage,
+            newPath,
+            request.log,
+            'PUT /imagen-portada conflicto concurrente'
+          );
+          return reply.status(409).send({
+            error: {
+              code: 'CONCURRENT_MODIFICATION',
+              message:
+                'La portada de la propiedad fue modificada concurrentemente. Intente nuevamente.',
+              requestId: request.id,
+            },
+          });
+        }
+
+        // 3) Solo tras confirmar el cambio en BD, eliminar el objeto anterior únicamente si ya no está referenciado
+        if (txOutcome.replacedPath && txOutcome.replacedPath !== newPath) {
+          await removeStorageObjectIfUnreferenced(
+            prisma,
+            storage,
+            txOutcome.replacedPath,
+            request.log,
+            'PUT /imagen-portada limpieza objeto reemplazado'
+          );
+        }
+
+        const signedUrl = await resolveSignedUrlSafe(
+          storage,
+          txOutcome.prop.imagenPortadaPath,
+          request.log
+        );
+        return serializeProperty(txOutcome.prop, signedUrl);
+      }
+    );
+
+    // 8. Quitar foto de portada de propiedad
+    app.delete<{ Params: { id: string } }>(
+      '/api/propiedades/:id/imagen-portada',
+      { preHandler: requireAuth(['ADMIN', 'OPERADOR']) },
+      async (request, reply) => {
+        const { id } = request.params;
+        const existing = await prisma.propiedad.findUnique({
+          where: { id },
+          include: {
+            propietario: {
+              select: { id: true, codigo: true, nombre: true },
+            },
+          },
+        });
+
+        if (!existing) {
+          return reply.status(404).send({
+            error: {
+              code: 'PROPERTY_NOT_FOUND',
+              message: `Propiedad no encontrada con ID "${id}".`,
+              requestId: request.id,
+            },
+          });
+        }
+
+        if (!existing.imagenPortadaPath) {
+          return serializeProperty(existing, null);
+        }
+
+        if (!storage.isConfigured()) {
+          return reply.status(503).send({
+            error: {
+              code: 'STORAGE_NOT_CONFIGURED',
+              message: 'El almacenamiento de imágenes no está configurado en el servidor.',
+              requestId: request.id,
+            },
+          });
+        }
+
+        const actorDomainId = await resolveDomainActorFromDb(prisma, request, reply);
+        if (actorDomainId === null) return;
+        const actorLabel = request.user!.email;
+
+        // 1) Desvincular transaccionalmente la referencia en BD ANTES de limpiar Storage
+        type DeleteTxOutcome =
+          | { status: 'NOT_FOUND' }
+          | { status: 'CONFLICT' }
+          | { status: 'ALREADY_EMPTY'; prop: SerializablePropertyRow }
+          | { status: 'REMOVED'; prop: SerializablePropertyRow; removedPath: string };
+
+        let txOutcome: DeleteTxOutcome = { status: 'CONFLICT' };
+        for (let attempt = 0; attempt < 3; attempt++) {
+          txOutcome = await prisma.$transaction(async (tx): Promise<DeleteTxOutcome> => {
+            const current = await tx.propiedad.findUnique({
+              where: { id: existing.id },
+              include: {
+                propietario: {
+                  select: { id: true, codigo: true, nombre: true },
+                },
+              },
+            });
+
+            if (!current) {
+              return { status: 'NOT_FOUND' };
+            }
+
+            if (!current.imagenPortadaPath) {
+              return { status: 'ALREADY_EMPTY', prop: current };
+            }
+
+            const pathToRemove = current.imagenPortadaPath;
+            const casResult = await tx.propiedad.updateMany({
+              where: {
+                id: existing.id,
+                imagenPortadaPath: pathToRemove,
+              },
+              data: { imagenPortadaPath: null },
+            });
+
+            if (casResult.count === 0) {
+              return { status: 'CONFLICT' };
+            }
+
+            const prop = await tx.propiedad.findUnique({
+              where: { id: existing.id },
+              include: {
+                propietario: {
+                  select: { id: true, codigo: true, nombre: true },
+                },
+              },
+            });
+
+            if (!prop) {
+              return { status: 'NOT_FOUND' };
+            }
+
+            await recordAuditEvent(tx, {
+              entidad: 'Propiedad',
+              entidadId: prop.id,
+              accion: 'ELIMINAR_IMAGEN_PROPIEDAD',
+              actor: actorLabel,
+              motivo: 'Eliminación de foto de portada',
+              detalles: { previousPath: pathToRemove },
+              requestId: request.id,
+            });
+
+            return {
+              status: 'REMOVED',
+              prop,
+              removedPath: pathToRemove,
+            };
+          });
+
+          if (txOutcome.status !== 'CONFLICT') {
+            break;
+          }
+        }
+
+        if (txOutcome.status === 'NOT_FOUND') {
+          return reply.status(404).send({
+            error: {
+              code: 'PROPERTY_NOT_FOUND',
+              message: `Propiedad no encontrada con ID "${id}".`,
+              requestId: request.id,
+            },
+          });
+        }
+
+        if (txOutcome.status === 'CONFLICT') {
+          return reply.status(409).send({
+            error: {
+              code: 'CONCURRENT_MODIFICATION',
+              message:
+                'La portada de la propiedad fue modificada concurrentemente. Intente nuevamente.',
+              requestId: request.id,
+            },
+          });
+        }
+
+        if (txOutcome.status === 'ALREADY_EMPTY') {
+          return serializeProperty(txOutcome.prop, null);
+        }
+
+        // 2) Solo tras confirmar en BD, eliminar de Storage si ya no está referenciado
+        await removeStorageObjectIfUnreferenced(
+          prisma,
+          storage,
+          txOutcome.removedPath,
+          request.log,
+          'DELETE /imagen-portada limpieza tras commit'
+        );
+
+        return serializeProperty(txOutcome.prop, null);
       }
     );
   };

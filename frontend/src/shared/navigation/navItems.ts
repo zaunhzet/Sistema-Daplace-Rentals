@@ -145,10 +145,10 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   },
   {
     id: 'nav-personal',
-    name: 'Personal y Cuentas',
+    name: 'Usuarios y accesos',
     path: '/personal',
     icon: UserCog,
-    description: 'Gestión de operadores internos y control de accesos',
+    description: 'Gestión de usuarios, roles, contraseñas y propietarios',
     status: 'DISPONIBLE',
     responsible: 'André',
     group: 'Operaciones',

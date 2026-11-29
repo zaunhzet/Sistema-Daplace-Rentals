@@ -613,7 +613,7 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
           {/* Status and Stay Summary */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-stone-200 bg-stone-50/50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">Estado Transaccional</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">Estado de la reserva</p>
               <div>{getStatusBadge(reservation.estado)}</div>
               <p className="mt-3 text-xs text-stone-600">
                 Huéspedes:{' '}
@@ -703,7 +703,7 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
           {/* Dates Interval */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-3">
-              Intervalo Semiabierto de Estancia [ingreso, salida)
+              Fechas de estancia
             </h3>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
@@ -877,7 +877,7 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
                   </div>
 
                   <p className="text-[11px] text-stone-500 italic">
-                    * Según Adenda DR-02: La confirmación comercial exige contrato firmado y voucher revisado por coordinador. La conciliación bancaria es un proceso de tesorería y no bloquea la confirmación.
+                    * La confirmación de reservas directas exige contrato firmado y comprobante validado. La conciliación bancaria se realiza por separado y no bloquea la confirmación.
                   </p>
 
                   {requirements.motivosPendientes.length > 0 && (
