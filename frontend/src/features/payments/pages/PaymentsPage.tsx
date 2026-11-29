@@ -296,9 +296,6 @@ export const PaymentsPage: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Pagos y Conciliación
           </h1>
-          <p className="text-xs sm:text-sm text-stone-600 mt-0.5">
-            Registro de abonos, prevención de doble contabilización y validación formal con extractos bancarios.
-          </p>
         </div>
 
         {canManagePayments && (

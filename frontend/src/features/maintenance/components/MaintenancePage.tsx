@@ -17,6 +17,8 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { maintenanceService } from '../services/maintenanceService';
+import { propertyService } from '../../properties/services/propertyService';
+import type { Property } from '../../properties/types';
 import { useAuth } from '../../auth/AuthContext';
 import { canAccessPath } from '../../../shared/auth/permissions';
 import { reservationService } from '../../reservations/services/reservationService';
@@ -79,8 +81,10 @@ export const MaintenancePage: React.FC = () => {
   const [isOrderModalOpen, setIsOrderModalOpen] = useState<boolean>(false);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState<boolean>(false);
   const [orderModalError, setOrderModalError] = useState<string | null>(null);
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [loadingProperties, setLoadingProperties] = useState(false);
   const [orderFormData, setOrderFormData] = useState<CreateOrderDto>({
-    propiedadId: 'prop-01',
+    propiedadId: '',
     titulo: '',
     descripcion: '',
     tipo: 'LIMPIEZA',
@@ -315,6 +319,10 @@ export const MaintenancePage: React.FC = () => {
 
   const handleCreateOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!properties.some((property) => property.id === orderFormData.propiedadId)) {
+      setOrderModalError('Selecciona la propiedad a la que corresponde la orden.');
+      return;
+    }
     if (!orderFormData.titulo.trim() || orderFormData.titulo.trim().length < 3) {
       setOrderModalError('El título debe tener al menos 3 caracteres.');
       return;
@@ -331,7 +339,7 @@ export const MaintenancePage: React.FC = () => {
       setOrders((prev) => [created, ...prev]);
       setIsOrderModalOpen(false);
       setOrderFormData({
-        propiedadId: 'prop-01',
+        propiedadId: '',
         titulo: '',
         descripcion: '',
         tipo: 'LIMPIEZA',
@@ -587,7 +595,14 @@ export const MaintenancePage: React.FC = () => {
             type="button"
             onClick={() => {
               setOrderModalError(null);
+              setOrderFormData((current) => ({ ...current, propiedadId: '' }));
+              setProperties([]);
               setIsOrderModalOpen(true);
+              setLoadingProperties(true);
+              void propertyService.getProperties()
+                .then(setProperties)
+                .catch((err) => setOrderModalError(err?.message || 'No fue posible cargar las propiedades.'))
+                .finally(() => setLoadingProperties(false));
             }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#183b32] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#122e27] cursor-pointer"
           >
@@ -793,7 +808,7 @@ export const MaintenancePage: React.FC = () => {
       {/* 4. Modal Nueva Orden de Trabajo */}
       {isOrderModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-stone-100">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-emerald-50 p-2 text-[#183b32]">
@@ -821,6 +836,27 @@ export const MaintenancePage: React.FC = () => {
             )}
 
             <form onSubmit={handleCreateOrderSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label htmlFor="orden-propiedad" className="block text-xs font-semibold text-stone-700 mb-1">
+                  Propiedad de la orden *
+                </label>
+                <select
+                  id="orden-propiedad"
+                  required
+                  value={orderFormData.propiedadId}
+                  onChange={(e) => setOrderFormData({ ...orderFormData, propiedadId: e.target.value })}
+                  disabled={loadingProperties || properties.length === 0}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#183b32] focus:outline-hidden disabled:opacity-60"
+                >
+                  <option value="">{loadingProperties ? 'Cargando propiedades...' : 'Selecciona una propiedad'}</option>
+                  {properties.map((property) => (
+                    <option key={property.id} value={property.id}>{property.nombre}</option>
+                  ))}
+                </select>
+                {!loadingProperties && properties.length === 0 && !orderModalError && (
+                  <p className="mt-1 text-xs text-amber-700">No hay propiedades disponibles para asignar la orden.</p>
+                )}
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Título de la Tarea *
@@ -926,7 +962,7 @@ export const MaintenancePage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingOrder}
+                  disabled={isSubmittingOrder || loadingProperties || properties.length === 0}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#183b32] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#122e27] disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmittingOrder && <Loader2 size={13} className="animate-spin" />}

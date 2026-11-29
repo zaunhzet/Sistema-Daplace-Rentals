@@ -10,10 +10,13 @@ export interface LiquidationSummary {
 export interface LiquidationIncomeItem {
   pagoId: string;
   reservaId: string;
+  reservaCodigo?: string;
   fechaPago: string;
   concepto: string;
   metodoPago: string;
   referenciaOperacion: string;
+  beneficiarioTipo?: 'DAPLACE' | 'PROPIETARIO' | 'OTRO';
+  beneficiarioNombre?: string;
   monto: number;
 }
 
@@ -28,7 +31,9 @@ export interface LiquidationExpenseItem {
 
 export interface LiquidationGuaranteeItem {
   garantiaId: string;
+  garantiaCodigo?: string;
   reservaId: string;
+  reservaCodigo?: string;
   estado: string;
   monto: number;
 }

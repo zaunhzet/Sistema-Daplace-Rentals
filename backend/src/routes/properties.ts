@@ -6,6 +6,7 @@ import { requireAuth, resolveDomainActorFromDb } from '../shared/auth.js';
 const ALLOWED_OPERATING_STATUS = ['OPERATIVA', 'EN_MANTENIMIENTO', 'INACTIVA'] as const;
 const ALLOWED_PUBLISHING_STATUS = ['PUBLICADA', 'BORRADOR', 'PAUSADA'] as const;
 const ALLOWED_CURRENCIES = ['PEN', 'USD'] as const;
+const COLOR_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{2,64}$/;
 
 export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsync {
@@ -249,6 +250,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
         return propiedades.map((p) => ({
           id: p.id,
           codigo: p.codigo || undefined,
+          colorHex: p.colorHex,
           nombre: p.nombre,
           propietarioId: p.propietarioId,
           propietarioCodigo: p.propietario?.codigo || undefined,
@@ -317,6 +319,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
         return {
           id: propiedad.id,
           codigo: propiedad.codigo || undefined,
+          colorHex: propiedad.colorHex,
           nombre: propiedad.nombre,
           propietarioId: propiedad.propietarioId,
           propietarioCodigo: propiedad.propietario?.codigo || undefined,
@@ -340,6 +343,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
       Body: {
         id?: string;
         nombre: string;
+        colorHex?: string;
         propietarioId: string;
         direccion: string;
         estadoOperativo?: 'OPERATIVA' | 'EN_MANTENIMIENTO' | 'INACTIVA';
@@ -356,6 +360,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
         const {
           id,
           nombre,
+          colorHex,
           propietarioId,
           direccion,
           estadoOperativo = 'OPERATIVA',
@@ -383,6 +388,12 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
               message: 'El nombre de la propiedad es obligatorio (entre 3 y 150 caracteres).',
               requestId: request.id,
             },
+          });
+        }
+
+        if (colorHex !== undefined && (typeof colorHex !== 'string' || !COLOR_HEX_REGEX.test(colorHex))) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'El color debe tener el formato #RRGGBB.', requestId: request.id },
           });
         }
 
@@ -495,6 +506,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
             data: {
               ...(id ? { id } : {}),
               nombre: nombre.trim(),
+              ...(colorHex !== undefined ? { colorHex: colorHex.toUpperCase() } : {}),
               propietarioId,
               direccion: direccion.trim(),
               estadoOperativo,
@@ -528,6 +540,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
         return reply.status(201).send({
           id: created.id,
           codigo: created.codigo || undefined,
+          colorHex: created.colorHex,
           nombre: created.nombre,
           propietarioId: created.propietarioId,
           propietarioCodigo: created.propietario?.codigo || undefined,
@@ -551,6 +564,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
       Params: { id: string };
       Body: {
         nombre?: string;
+        colorHex?: string;
         propietarioId?: string;
         direccion?: string;
         estadoOperativo?: 'OPERATIVA' | 'EN_MANTENIMIENTO' | 'INACTIVA';
@@ -589,6 +603,12 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
               message: 'El nombre de la propiedad debe tener al menos 3 caracteres.',
               requestId: request.id,
             },
+          });
+        }
+
+        if (body.colorHex !== undefined && (typeof body.colorHex !== 'string' || !COLOR_HEX_REGEX.test(body.colorHex))) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'El color debe tener el formato #RRGGBB.', requestId: request.id },
           });
         }
 
@@ -686,6 +706,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
             where: { id },
             data: {
               ...(body.nombre !== undefined ? { nombre: body.nombre.trim() } : {}),
+              ...(body.colorHex !== undefined ? { colorHex: body.colorHex.toUpperCase() } : {}),
               ...(body.propietarioId !== undefined ? { propietarioId: body.propietarioId } : {}),
               ...(body.direccion !== undefined ? { direccion: body.direccion.trim() } : {}),
               ...(body.estadoOperativo !== undefined ? { estadoOperativo: body.estadoOperativo } : {}),
@@ -719,6 +740,7 @@ export function registerPropertiesRoutes(prisma: PrismaClient): FastifyPluginAsy
         return {
           id: updated.id,
           codigo: updated.codigo || undefined,
+          colorHex: updated.colorHex,
           nombre: updated.nombre,
           propietarioId: updated.propietarioId,
           propietarioCodigo: updated.propietario?.codigo || undefined,

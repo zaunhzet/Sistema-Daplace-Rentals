@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import type { Guarantee, RegisterGuaranteeMovementDto } from '../types';
 import { formatMoney, validateMoneyInput } from '../../../shared/money';
+import { guaranteeDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface GuaranteeMovementModalProps {
   guarantee: Guarantee | null;
@@ -108,7 +109,7 @@ export const GuaranteeMovementModal: React.FC<GuaranteeMovementModalProps> = ({
           </span>
           <h3 className="text-lg font-bold text-stone-900 mt-1">Registrar Movimiento</h3>
           <p className="text-xs text-stone-600 mt-0.5">
-            Garantía {guarantee.id} • Reserva {guarantee.reservaId}
+            Garantía {guaranteeDisplayCode(guarantee)} • Reserva {reservationDisplayCode({ id: guarantee.reservaId, codigo: guarantee.reservaCodigo })}
           </p>
         </div>
 

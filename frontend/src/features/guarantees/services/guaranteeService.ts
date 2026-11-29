@@ -15,6 +15,7 @@ import {
 } from '../../../shared/money';
 import { apiClient, ApiError } from '../../../shared/api/client';
 import { isMockMode } from '../../../shared/api/config';
+import { guaranteeDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 export function validateGuaranteePayload(dto: Partial<CreateGuaranteeDto>): GuaranteeValidationResult {
   const errors: Record<string, string> = {};
@@ -79,6 +80,8 @@ class MockGuaranteeService implements IGuaranteeService {
         (g) =>
           g.id.toLowerCase().includes(q) ||
           g.reservaId.toLowerCase().includes(q) ||
+          guaranteeDisplayCode(g).toLowerCase().includes(q) ||
+          (g.reservaCodigo || '').toLowerCase().includes(q) ||
           g.propiedadNombre.toLowerCase().includes(q) ||
           g.huespedNombre.toLowerCase().includes(q)
       );
@@ -142,7 +145,9 @@ class MockGuaranteeService implements IGuaranteeService {
 
     const newGuarantee: Guarantee = {
       id: garantiaId,
+      codigo: reservationDisplayCode(reservation).replace(/^RSV-/, 'GAR-'),
       reservaId: reservation.id,
+      reservaCodigo: reservationDisplayCode(reservation),
       propiedadId: reservation.propiedadId,
       propiedadNombre: reservation.propiedadNombre,
       huespedId: reservation.huespedId,

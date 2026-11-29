@@ -3,6 +3,7 @@ import type { EstadoPago, PaymentFilterParams } from '../types';
 import type { Property } from '../../properties';
 import type { Reservation } from '../../reservations';
 import { reservationService } from '../../reservations/services/reservationService';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface PaymentFiltersProps {
   filters: PaymentFilterParams;
@@ -114,7 +115,7 @@ export const PaymentFilters: React.FC<PaymentFiltersProps> = ({
             )}
             {reservations.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.codigo || r.id} — {r.huespedNombre} ({r.ingreso} al {r.salida})
+                {reservationDisplayCode(r)} — {r.huespedNombre} ({r.ingreso} al {r.salida})
               </option>
             ))}
           </select>

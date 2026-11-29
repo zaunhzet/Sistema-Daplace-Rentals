@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import type { Reservation, UpdateReservationDatesDto } from '../types';
 import { calculateNights, validateReservationDates } from '../services/reservationService';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface ReservationDateEditModalProps {
   isOpen: boolean;
@@ -81,7 +82,7 @@ export const ReservationDateEditModal: React.FC<ReservationDateEditModalProps> =
               Modificar Fechas de Reserva
             </h2>
             <p className="text-xs text-stone-500 mt-1">
-              Reserva: <span className="font-mono font-semibold text-stone-700">{reservation.id}</span> · {reservation.propiedadNombre}
+              Reserva: <span className="font-mono font-semibold text-stone-700">{reservationDisplayCode(reservation)}</span> · {reservation.propiedadNombre}
             </p>
           </div>
           <button

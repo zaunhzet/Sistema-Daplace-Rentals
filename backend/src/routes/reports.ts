@@ -28,10 +28,13 @@ export interface LiquidationReportResponse {
   ingresos: Array<{
     pagoId: string;
     reservaId: string;
+    reservaCodigo?: string;
     fechaPago: string;
     concepto: string;
     metodoPago: string;
     referenciaOperacion: string;
+    beneficiarioTipo?: string;
+    beneficiarioNombre?: string;
     monto: number;
     moneda?: string;
   }>;
@@ -46,7 +49,9 @@ export interface LiquidationReportResponse {
   }>;
   garantias: Array<{
     garantiaId: string;
+    garantiaCodigo?: string;
     reservaId: string;
+    reservaCodigo?: string;
     estado: string;
     monto: number;
     moneda?: string;
@@ -156,10 +161,13 @@ export function registerReportsRoutes(prisma: PrismaClient): FastifyPluginAsync 
           select: {
             id: true,
             reservaId: true,
+            reserva: { select: { codigo: true } },
             fechaPago: true,
             concepto: true,
             metodoPago: true,
             referenciaOperacion: true,
+            beneficiarioTipo: true,
+            beneficiarioNombre: true,
             monto: true,
             moneda: true,
           },
@@ -199,6 +207,7 @@ export function registerReportsRoutes(prisma: PrismaClient): FastifyPluginAsync 
           select: {
             id: true,
             reservaId: true,
+            reserva: { select: { codigo: true } },
             estado: true,
             montoTotal: true,
             moneda: true,
@@ -282,10 +291,13 @@ export function registerReportsRoutes(prisma: PrismaClient): FastifyPluginAsync 
           ingresos: pagosConciliados.map((p) => ({
             pagoId: p.id,
             reservaId: p.reservaId,
+            reservaCodigo: p.reserva.codigo || undefined,
             fechaPago: p.fechaPago.toISOString().slice(0, 10),
             concepto: p.concepto,
             metodoPago: p.metodoPago,
             referenciaOperacion: p.referenciaOperacion,
+            beneficiarioTipo: p.beneficiarioTipo || undefined,
+            beneficiarioNombre: p.beneficiarioNombre || undefined,
             monto: Number(p.monto.toFixed(2)),
             moneda: p.moneda || baseMoneda,
           })),
@@ -300,7 +312,9 @@ export function registerReportsRoutes(prisma: PrismaClient): FastifyPluginAsync 
           })),
           garantias: garantiasCustodia.map((gar) => ({
             garantiaId: gar.id,
+            garantiaCodigo: gar.reserva.codigo?.replace(/^RSV-/, 'GAR-') || undefined,
             reservaId: gar.reservaId,
+            reservaCodigo: gar.reserva.codigo || undefined,
             estado: gar.estado,
             monto: Number(gar.montoTotal.toFixed(2)),
             moneda: gar.moneda || baseMoneda,
@@ -323,10 +337,14 @@ export function registerReportsRoutes(prisma: PrismaClient): FastifyPluginAsync 
           csvLines.push(`Garantias en Custodia (Fondos no computables como ingreso),${reportData.resumen.garantiasEnCustodia.toFixed(2)}`);
           csvLines.push('');
           csvLines.push('DETALLE DE INGRESOS CONCILIADOS');
-          csvLines.push('Fecha Pago,ID Reserva,Concepto,Metodo Pago,Referencia,Monto');
+          csvLines.push('Fecha Pago,Codigo Reserva,Concepto,Metodo Pago,Destinatario,Referencia,Monto');
           for (const item of reportData.ingresos) {
+            const destinatario = item.beneficiarioTipo === 'DAPLACE' ? 'Daplace'
+              : item.beneficiarioTipo === 'PROPIETARIO' ? item.beneficiarioNombre || 'Propietario'
+              : item.beneficiarioTipo === 'OTRO' ? item.beneficiarioNombre || 'Tercero'
+              : 'No indicado';
             csvLines.push(
-              `${item.fechaPago},${item.reservaId},${item.concepto},${item.metodoPago},"${item.referenciaOperacion.replace(/"/g, '""')}",${item.monto.toFixed(2)}`
+              `${item.fechaPago},${item.reservaCodigo || `RSV-${item.reservaId.replace(/-/g, '').slice(0, 10).toUpperCase()}`},${item.concepto},${item.metodoPago},"${destinatario.replace(/"/g, '""')}","${item.referenciaOperacion.replace(/"/g, '""')}",${item.monto.toFixed(2)}`
             );
           }
           csvLines.push('');
@@ -339,9 +357,9 @@ export function registerReportsRoutes(prisma: PrismaClient): FastifyPluginAsync 
           }
           csvLines.push('');
           csvLines.push('GARANTIAS EN CUSTODIA (INFORMATIVO)');
-          csvLines.push('ID Garantia,ID Reserva,Estado,Monto');
+          csvLines.push('Codigo Garantia,Codigo Reserva,Estado,Monto');
           for (const item of reportData.garantias) {
-            csvLines.push(`${item.garantiaId},${item.reservaId},${item.estado},${item.monto.toFixed(2)}`);
+            csvLines.push(`${item.garantiaCodigo || `GAR-${item.garantiaId.replace(/-/g, '').slice(0, 10).toUpperCase()}`},${item.reservaCodigo || `RSV-${item.reservaId.replace(/-/g, '').slice(0, 10).toUpperCase()}`},${item.estado},${item.monto.toFixed(2)}`);
           }
 
           const csvContent = csvLines.join('\r\n');

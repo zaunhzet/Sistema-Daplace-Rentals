@@ -28,6 +28,10 @@ export function validateProperty(
     errors.direccion = 'La dirección operativa es obligatoria (mínimo 5 caracteres).';
   }
 
+  if (dto.colorHex !== undefined && !/^#[0-9a-f]{6}$/i.test(dto.colorHex)) {
+    errors.colorHex = 'El color debe tener el formato #RRGGBB.';
+  }
+
   if (dto.capacidadHuespedes !== undefined && dto.capacidadHuespedes <= 0) {
     errors.capacidadHuespedes = 'La capacidad de huéspedes debe ser mayor a 0.';
   }
@@ -160,6 +164,7 @@ class MockPropertyService implements IPropertyService {
       id: newId,
       codigo: `PRP-${String(nextPropNum).padStart(6, '0')}`,
       nombre: dto.nombre.trim(),
+      colorHex: dto.colorHex,
       propietarioId: propietario.id,
       propietarioCodigo: propietario.codigo,
       propietarioNombre: propietario.nombre,
@@ -206,6 +211,7 @@ class MockPropertyService implements IPropertyService {
     const updated: Property = {
       ...current,
       nombre: dto.nombre !== undefined ? dto.nombre.trim() : current.nombre,
+      colorHex: dto.colorHex ?? current.colorHex,
       propietarioId: dto.propietarioId ?? current.propietarioId,
       propietarioNombre,
       direccion: dto.direccion !== undefined ? dto.direccion.trim() : current.direccion,

@@ -62,6 +62,11 @@ const devUsers: Array<{
   cargo: string;
   rol: UserRole;
   syntheticUsuarioId?: string;
+  syntheticDomainUser?: {
+    nombre: string;
+    email: string;
+    rol: 'ADMIN' | 'OPERADOR' | 'PROPIETARIO';
+  };
 }> = [
   {
     email: 'admin.dev@daplace.pe',
@@ -69,6 +74,11 @@ const devUsers: Array<{
     cargo: 'Administradora General',
     rol: 'ADMINISTRADOR',
     syntheticUsuarioId: 'usr-admin',
+    syntheticDomainUser: {
+      nombre: 'Administrador Sistema DAPLACE',
+      email: 'admin@daplace.example.invalid',
+      rol: 'ADMIN',
+    },
   },
   {
     email: 'operador.dev@daplace.pe',
@@ -76,6 +86,11 @@ const devUsers: Array<{
     cargo: 'Operador de Turno',
     rol: 'OPERADOR',
     syntheticUsuarioId: 'usr-operador',
+    syntheticDomainUser: {
+      nombre: 'Operador Operativo DAPLACE',
+      email: 'operador@daplace.example.invalid',
+      rol: 'OPERADOR',
+    },
   },
   {
     email: 'propietario.dev@daplace.pe',
@@ -83,6 +98,11 @@ const devUsers: Array<{
     cargo: 'Propietario de Inmuebles',
     rol: 'PROPIETARIO',
     syntheticUsuarioId: 'usr-102', // Propietario sintético de prop-01 y prop-04
+    syntheticDomainUser: {
+      nombre: 'Carlos Eduardo Méndez',
+      email: 'carlos.mendez@propietarios.example.invalid',
+      rol: 'PROPIETARIO',
+    },
   },
   {
     email: 'cliente.dev@daplace.pe',
@@ -100,15 +120,19 @@ async function seed() {
     const passwordHash = await AuthService.hashPassword(devPassword!);
 
     for (const devUser of devUsers) {
-      // Si tiene syntheticUsuarioId, verificar que el Usuario de dominio exista antes de vincular
+      // Crear solo las identidades de dominio faltantes; nunca sobrescribir datos existentes.
       let targetUsuarioId: string | null = null;
-      if (devUser.syntheticUsuarioId) {
-        const domainUser = await database.prisma.usuario.findUnique({
+      if (devUser.syntheticUsuarioId && devUser.syntheticDomainUser) {
+        const domainUser = await database.prisma.usuario.upsert({
           where: { id: devUser.syntheticUsuarioId },
+          update: {},
+          create: {
+            id: devUser.syntheticUsuarioId,
+            ...devUser.syntheticDomainUser,
+            activo: true,
+          },
         });
-        if (domainUser) {
-          targetUsuarioId = domainUser.id;
-        }
+        targetUsuarioId = domainUser.id;
       }
 
       const existing = await database.prisma.user.findUnique({

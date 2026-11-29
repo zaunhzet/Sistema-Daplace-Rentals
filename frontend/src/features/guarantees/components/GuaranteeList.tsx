@@ -2,6 +2,7 @@ import React from 'react';
 import { ShieldCheck, ShieldAlert, Eye, PlusCircle, RotateCcw } from 'lucide-react';
 import type { Guarantee } from '../types';
 import { formatMoney, toCents } from '../../../shared/money';
+import { guaranteeDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface GuaranteeListProps {
   guarantees: Guarantee[];
@@ -50,14 +51,14 @@ export const GuaranteeList: React.FC<GuaranteeListProps> = ({
                 <tr key={g.id} className="hover:bg-stone-50/60 transition-colors">
                   {/* Código y Fecha */}
                   <td className="py-2.5 px-3">
-                    <div className="font-mono font-bold text-stone-800">{g.id}</div>
+                    <div className="font-mono font-bold text-stone-800">{guaranteeDisplayCode(g)}</div>
                     <div className="text-[11px] text-stone-500">{g.creadaEn.substring(0, 10)}</div>
                   </td>
 
                   {/* Reserva y Propiedad */}
                   <td className="py-2.5 px-3">
                     <div className="font-semibold text-stone-900 truncate max-w-[140px]">{g.propiedadNombre}</div>
-                    <div className="font-mono text-[11px] text-stone-500">Reserva: {g.reservaId}</div>
+                    <div className="font-mono text-[11px] text-stone-500">Reserva: {reservationDisplayCode({ id: g.reservaId, codigo: g.reservaCodigo })}</div>
                   </td>
 
                   {/* Huésped */}

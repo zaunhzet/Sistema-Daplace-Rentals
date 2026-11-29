@@ -3,6 +3,7 @@ import type { EstadoGarantia, GuaranteeFilterParams } from '../types';
 import type { Property } from '../../properties';
 import type { Reservation } from '../../reservations';
 import { reservationService } from '../../reservations/services/reservationService';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface GuaranteeFiltersProps {
   filters: GuaranteeFilterParams;
@@ -114,7 +115,7 @@ export const GuaranteeFilters: React.FC<GuaranteeFiltersProps> = ({
             )}
             {reservations.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.codigo || r.id} — {r.huespedNombre}
+                {reservationDisplayCode(r)} — {r.huespedNombre}
               </option>
             ))}
           </select>

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, X } from 'lucide-react';
-import type { CreateReservationDto, OrigenReserva } from '../types';
+import type { CreateReservationDto, OrigenReserva, Reservation } from '../types';
 import type { Property } from '../../properties/types';
 import type { Guest } from '../../guests/types';
-import { calculateNights, validateReservationPayload } from '../services/reservationService';
+import { calculateNights, reservationService, validateReservationPayload } from '../services/reservationService';
+import { findTurnoverConflict } from '../services/turnoverConflict';
 
 interface ReservationFormModalProps {
   isOpen: boolean;
@@ -37,6 +38,9 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [nearbyReservations, setNearbyReservations] = useState<Reservation[]>([]);
+  const [checkingSchedule, setCheckingSchedule] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
 
   // Filter properties to highlight valid operational ones
   const activeProperties = properties.filter(
@@ -63,7 +67,29 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || !propiedadId) return;
+    let cancelled = false;
+    setNearbyReservations([]);
+    setCheckingSchedule(true);
+    setScheduleError(null);
+    reservationService.getReservationsByPropertyId(propiedadId)
+      .then((reservations) => {
+        if (!cancelled) setNearbyReservations(reservations);
+      })
+      .catch(() => {
+        if (!cancelled) setScheduleError('No se pudieron comprobar los horarios de otras reservas. Cierra y vuelve a abrir el formulario.');
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingSchedule(false);
+      });
+    return () => { cancelled = true; };
+  }, [isOpen, propiedadId]);
+
   const selectedProp = properties.find((p) => p.id === propiedadId);
+  const turnoverWarning = ingreso && salida && !checkingSchedule && !scheduleError
+    ? findTurnoverConflict({ propiedadId, ingreso, salida, horaCheckIn, horaCheckOut }, nearbyReservations)
+    : null;
   const nights = calculateNights(ingreso, salida);
   const tarifaNoches = (selectedProp?.precioBaseNoche || 0) * (nights > 0 ? nights : 0);
   const tarifaLimpieza = selectedProp?.precioLimpieza || 0;
@@ -84,6 +110,11 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGeneralError(null);
+
+    if (turnoverWarning || checkingSchedule || scheduleError) {
+      setGeneralError(turnoverWarning || scheduleError || 'Espera a que termine la comprobación de horarios.');
+      return;
+    }
 
     if (selectedProp && selectedProp.capacidadHuespedes && cantidadHuespedes > selectedProp.capacidadHuespedes) {
       setErrors({
@@ -333,6 +364,16 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
             </div>
           </div>
 
+          {checkingSchedule && ingreso && salida && (
+            <p className="text-xs text-stone-500">Comprobando horarios de reservas consecutivas...</p>
+          )}
+          {(turnoverWarning || scheduleError) && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-950" role="alert">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{turnoverWarning || scheduleError}</span>
+            </div>
+          )}
+
           {/* Desglose de Cotización Automática */}
           {nights > 0 && selectedProp && (
             <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 text-xs space-y-2">
@@ -473,7 +514,7 @@ export const ReservationFormModal: React.FC<ReservationFormModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || checkingSchedule || !!turnoverWarning || !!scheduleError}
               className="rounded-xl bg-[#183b32] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#122e27] disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? 'Validando...' : 'Crear Solicitud de Reserva'}
