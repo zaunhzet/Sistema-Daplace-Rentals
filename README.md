@@ -1,6 +1,8 @@
 # Daplace Rentals
 
-Monorepo de desarrollo para el sistema transaccional Daplace Rentals. Este proyecto implementa la interfaz web, el backend con Fastify, base de datos PostgreSQL mediante Prisma ORM 7 y un sistema de **autenticación real y control de acceso basado en roles con seguridad web de nivel empresarial**.
+Monorepo de desarrollo para el sistema transaccional Daplace Rentals. Este proyecto implementa la interfaz web, el backend con Fastify, base de datos PostgreSQL mediante Prisma ORM 7 y un sistema de autenticación real con control de acceso basado en roles. La revisión de seguridad y la integración con los módulos de negocio siguen en curso.
+
+Para continuar el trabajo del login, consulta [LOGIN_IMPLEMENTACION.md](LOGIN_IMPLEMENTACION.md): describe el flujo actual, la configuración, las pruebas y los pendientes conocidos antes de producción.
 
 ## Requisitos
 
@@ -17,7 +19,7 @@ frontend/             React + Vite + TypeScript + Tailwind CSS
   src/features/auth/   Formulario real, cliente HTTP con reintento, contexto seguro
 backend/              Fastify 5 + TypeScript + Prisma 7
   prisma/              esquema con modelos User, AuthSession y migraciones SQL
-  src/modules/auth/    rutas, middleware de verificación en vivo, servicio y repositorio atómico
+  src/modules/auth/    rutas, middleware de verificación en vivo, servicio y repositorio de sesiones
 database/              guía de base de datos local
 compose.yaml           PostgreSQL local de desarrollo
 .env.example           configuración local de ejemplo
@@ -98,7 +100,7 @@ Nota: Las credenciales no se encuentran codificadas en el frontend. Toda autenti
 - Emite un **refresh token criptográfico** (guardado como SHA-256 en base de datos) almacenado en una cookie `HttpOnly`, `SameSite=Lax`, con flag `Secure` condicionado al entorno HTTPS.
 
 ### 2. Rotación Atómica y Política de Ventana de Gracia (`POST /auth/refresh`)
-- La rotación se ejecuta de forma **atómica en PostgreSQL** mediante una transacción: se invalida el refresh token previo y se crea la nueva sesión en una sola operación indisoluble. Dos solicitudes simultáneas no pueden generar dos sesiones activas.
+- La rotación se ejecuta dentro de una transacción PostgreSQL: se invalida el refresh token previo y se crea una nueva sesión. Falta reforzar y verificar la exclusión entre dos transacciones simultáneas; consulta [LOGIN_IMPLEMENTACION.md](LOGIN_IMPLEMENTACION.md).
 - **Política de Gracia (15 segundos)**: Para evitar que peticiones duplicadas normales del cliente (por ejemplo, el doble montaje de `React.StrictMode` en desarrollo o dos llamadas paralelas de red) desconecten accidentalmente una sesión legítima, si un token ya rotado se presenta dentro de una ventana de 15 segundos se responde con un código de concurrencia `409 CONCURRENT_ROTATION` sin destruir la familia de sesión.
 - **Detección de Reutilización (Token Reuse Detection)**: Si un token rotado se intenta reutilizar después de la ventana de gracia, el sistema asume una brecha de seguridad (robo de token) y anula de inmediato toda la familia de sesiones activas.
 
@@ -155,5 +157,5 @@ npm run db:validate
 
 ## Estado y Decisiones Pendientes
 
-- La infraestructura de autenticación, rotación atómica y autorización por roles (`ADMINISTRADOR`, `OPERADOR`, `PROPIETARIO`, `CLIENTE`) está completamente operativa y probada.
+- La infraestructura de autenticación y roles (`ADMINISTRADOR`, `OPERADOR`, `PROPIETARIO`, `CLIENTE`) está implementada y tiene pruebas automatizadas. Los pendientes de concurrencia, renderizado e integración se detallan en [LOGIN_IMPLEMENTACION.md](LOGIN_IMPLEMENTACION.md).
 - **Decisión de producto pendiente**: La matriz granular de permisos para entidades de negocio (propiedades, huéspedes, reservas, calendarios, pagos y garantías) no está definida en esta etapa. El backend cuenta con la función `requireRoles` lista para aplicarse a futuros endpoints de negocio según se apruebe la matriz de gobernanza.
