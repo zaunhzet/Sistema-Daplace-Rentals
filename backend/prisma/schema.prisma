@@ -141,6 +141,7 @@ model Usuario {
 model Propiedad {
   id                 String            @id @default(uuid())
   codigo             String?           @unique
+  colorHex           String?           @db.VarChar(7)
   nombre             String
   propietarioId      String
   direccion          String

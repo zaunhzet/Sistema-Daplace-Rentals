@@ -2,6 +2,7 @@ import type { LiquidationFilterParams, LiquidationReport } from '../types';
 import { apiClient } from '../../../shared/api/client';
 import { isMockMode } from '../../../shared/api/config';
 import { authenticatedFetch, API_BASE_URL } from '../../auth/authClient';
+import { guaranteeDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 const NOMBRES_MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -39,6 +40,7 @@ export const MOCK_LIQUIDATION_REPORT: LiquidationReport = {
       concepto: 'ADELANTO',
       metodoPago: 'TRANSFERENCIA',
       referenciaOperacion: 'BBVA-TR-884920',
+      beneficiarioTipo: 'DAPLACE',
       monto: 2400.0,
     },
     {
@@ -48,6 +50,8 @@ export const MOCK_LIQUIDATION_REPORT: LiquidationReport = {
       concepto: 'SALDO',
       metodoPago: 'TRANSFERENCIA',
       referenciaOperacion: 'BCP-OP-102938',
+      beneficiarioTipo: 'PROPIETARIO',
+      beneficiarioNombre: 'Propietario',
       monto: 1400.0,
     },
     {
@@ -57,6 +61,7 @@ export const MOCK_LIQUIDATION_REPORT: LiquidationReport = {
       concepto: 'ADELANTO',
       metodoPago: 'BILLETERA_DIGITAL',
       referenciaOperacion: 'YAPE-552910',
+      beneficiarioTipo: 'DAPLACE',
       monto: 1000.0,
     },
   ],
@@ -120,6 +125,16 @@ class ReportService {
     }
   }
 
+  /** Descarga un libro de Excel con resumen y detalle de la liquidación. */
+  public async downloadLiquidacionExcel(params: LiquidationFilterParams): Promise<{ blob: Blob; filename: string }> {
+    const report = await this.getLiquidacion(params);
+    const { createLiquidationWorkbook, liquidationFilename } = await import('./liquidationWorkbook');
+    return {
+      blob: await createLiquidationWorkbook(report),
+      filename: liquidationFilename(report),
+    };
+  }
+
   /**
    * Descarga la liquidación en formato CSV estructurado (HU-12).
    */
@@ -143,9 +158,13 @@ class ReportService {
       csvLines.push(`Garantias en Custodia (Fondos no computables como ingreso),${mock.resumen.garantiasEnCustodia.toFixed(2)}`);
       csvLines.push('');
       csvLines.push('DETALLE DE INGRESOS CONCILIADOS');
-      csvLines.push('Fecha Pago,ID Reserva,Concepto,Metodo Pago,Referencia,Monto');
+      csvLines.push('Fecha Pago,Codigo Reserva,Concepto,Metodo Pago,Destinatario,Referencia,Monto');
       for (const i of mock.ingresos) {
-        csvLines.push(`${i.fechaPago},${i.reservaId},${i.concepto},${i.metodoPago},"${i.referenciaOperacion}",${i.monto.toFixed(2)}`);
+        const destinatario = i.beneficiarioTipo === 'DAPLACE' ? 'Daplace'
+          : i.beneficiarioTipo === 'PROPIETARIO' ? i.beneficiarioNombre || 'Propietario'
+          : i.beneficiarioTipo === 'OTRO' ? i.beneficiarioNombre || 'Tercero'
+          : 'No indicado';
+        csvLines.push(`${i.fechaPago},${reservationDisplayCode({ id: i.reservaId, codigo: i.reservaCodigo })},${i.concepto},${i.metodoPago},"${destinatario.replace(/"/g, '""')}","${i.referenciaOperacion}",${i.monto.toFixed(2)}`);
       }
       csvLines.push('');
       csvLines.push('DETALLE DE GASTOS DEDUCIBLES');
@@ -155,9 +174,9 @@ class ReportService {
       }
       csvLines.push('');
       csvLines.push('GARANTIAS EN CUSTODIA (INFORMATIVO)');
-      csvLines.push('ID Garantia,ID Reserva,Estado,Monto');
+      csvLines.push('Codigo Garantia,Codigo Reserva,Estado,Monto');
       for (const gar of mock.garantias) {
-        csvLines.push(`${gar.garantiaId},${gar.reservaId},${gar.estado},${gar.monto.toFixed(2)}`);
+        csvLines.push(`${guaranteeDisplayCode({ id: gar.garantiaId, codigo: gar.garantiaCodigo, reservaCodigo: gar.reservaCodigo })},${reservationDisplayCode({ id: gar.reservaId, codigo: gar.reservaCodigo })},${gar.estado},${gar.monto.toFixed(2)}`);
       }
 
       const blob = new Blob([csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });

@@ -31,6 +31,7 @@ import type {
 import { formatMoney } from '../../../shared/money';
 import { ApiError } from '../../../shared/api/client';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 import { useAuth } from '../../auth/AuthContext';
 import { canAccessPath, hasPermission } from '../../../shared/auth/permissions';
 import { ReservationFinancialSummary } from './ReservationFinancialSummary';
@@ -577,7 +578,7 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
         <div className="flex items-start justify-between border-b border-stone-200 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <TechnicalIdBadge id={reservation.id} code={reservation.codigo} />
+              <TechnicalIdBadge id={reservation.id} code={reservationDisplayCode(reservation)} />
               <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-600 font-mono">
                 Canal: {formatChannelLabel(reservation.origen)}
               </span>

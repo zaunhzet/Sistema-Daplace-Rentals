@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Image as ImageIcon, ShieldCheck } from 'lucide-react';
 import type { Property, Propietario } from '../types';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
+import { getPropertyColor } from '../../../shared/utils/propertyColor';
 
 interface PropertyDetailModalProps {
   property: Property | null;
@@ -29,6 +30,8 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   }, [property?.id, property?.imagenPortadaUrl]);
 
   if (!isOpen || !property) return null;
+
+  const propertyColor = getPropertyColor(property);
 
   const getStatusBadge = (estado: string) => {
     switch (estado) {
@@ -59,12 +62,16 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
       <div
-        className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-xl sm:p-8 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-2xl rounded-3xl border-t-4 bg-white p-6 shadow-xl sm:p-8 max-h-[90vh] overflow-y-auto"
+        style={{ borderTopColor: propertyColor }}
         role="dialog"
         aria-labelledby="detail-title"
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-stone-200 pb-4">
+        <div
+          className="flex items-start justify-between gap-3 rounded-2xl border border-l-[10px] border-stone-200 p-4"
+          style={{ borderLeftColor: propertyColor, backgroundColor: `${propertyColor}26` }}
+        >
           <div>
             <div className="flex items-center gap-2">
               <TechnicalIdBadge id={property.id} code={property.codigo} />
@@ -76,7 +83,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
             <h2 id="detail-title" className="mt-2 text-2xl font-bold tracking-tight text-stone-900">
               {property.nombre}
             </h2>
-            <p className="text-sm text-stone-500 mt-0.5">{property.direccion}</p>
+            <p className="text-sm text-stone-600 mt-0.5">{property.direccion}</p>
           </div>
           <button
             type="button"

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { Building, MapPin, Users, CalendarCheck, ShieldCheck } from 'lucide-react';
 import type { PublicProperty } from '../types';
+import { getPropertyColor } from '../../../shared/utils/propertyColor';
 
 interface PropertyCardProps {
   property: PublicProperty;
@@ -9,7 +10,7 @@ interface PropertyCardProps {
 
 export const PropertyCard: React.FC<PropertyCardProps> = ({ property }) => {
   return (
-    <article className="group flex flex-col rounded-3xl border border-stone-200/90 bg-white shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden">
+    <article className="group flex flex-col rounded-3xl border border-stone-200/90 border-t-4 bg-white shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden" style={{ borderTopColor: getPropertyColor(property) }}>
       {/* Visual Header / Property Badge */}
       <div className="relative h-44 bg-gradient-to-br from-[#162A2C] to-[#243f42] p-5 flex flex-col justify-between text-white">
         <div className="flex items-center justify-between">
@@ -24,6 +25,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property }) => {
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="size-3 rounded-full ring-2 ring-white/80" style={{ backgroundColor: getPropertyColor(property) }} title="Color del inmueble" aria-hidden="true" />
           <div className="grid size-9 place-items-center rounded-xl bg-white/10 text-white">
             <Building size={18} aria-hidden="true" />
           </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Home, Image as ImageIcon, Plus } from 'lucide-react';
 import type { Property } from '../types';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
+import { getPropertyColor } from '../../../shared/utils/propertyColor';
 
 const PropertyThumbnail: React.FC<{ url?: string | null; nombre: string }> = ({
   url,
@@ -143,14 +144,17 @@ export const PropertyList: React.FC<PropertyListProps> = ({
           <tbody className="divide-y divide-stone-200">
             {properties.map((property) => (
               <tr key={property.id} className="hover:bg-stone-50/50 transition-colors">
-                <td className="px-4 py-3">
+                <td className="border-l-4 px-4 py-3" style={{ borderLeftColor: getPropertyColor(property) }}>
                   <div className="flex items-center gap-3 min-w-0">
                     <PropertyThumbnail
                       url={property.imagenPortadaUrl}
                       nombre={property.nombre}
                     />
                     <div className="min-w-0">
-                      <div className="font-semibold text-stone-900 truncate">{property.nombre}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: getPropertyColor(property) }} title="Color del inmueble" aria-hidden="true" />
+                        <span className="truncate font-semibold text-stone-900">{property.nombre}</span>
+                      </div>
                       <div className="mt-1">
                         <TechnicalIdBadge
                           id={property.id}

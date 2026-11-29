@@ -2,6 +2,8 @@
 
 Monorepo de desarrollo para el **Sistema Web Transaccional para la Gobernanza y Estandarización de Datos de Daplace Rentals**.
 
+La [guía de implementación del login](LOGIN_IMPLEMENTACION.md) documenta el flujo de autenticación y los pendientes identificados en `dev/diego` el 30 de octubre de 2026. Es una referencia histórica; para el estado integrado del sistema consulta también este README y la documentación de `docs/`.
+
 El sistema integra la gestión integral de operaciones inmobiliarias de alquiler temporal (propiedades, huéspedes, reservas, calendario, pagos, garantías, gastos y contratos) con un motor de backend en **Fastify 5**, base de datos relacional **PostgreSQL** mediante **Prisma ORM 7**, control de concurrencia y un sistema de **autenticación y autorización basada en roles (RBAC) con sesiones persistentes y revocación durable**.
 
 ---

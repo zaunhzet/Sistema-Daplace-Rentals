@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Ban, AlertCircle } from 'lucide-react';
 import type { Payment, RejectPaymentDto } from '../types';
 import { formatMoney } from '../../../shared/money';
+import { paymentDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface PaymentRejectModalProps {
   payment: Payment | null;
@@ -85,7 +86,7 @@ export const PaymentRejectModal: React.FC<PaymentRejectModalProps> = ({
         <div className="mb-5 rounded-2xl border border-stone-200 bg-stone-50/80 p-4 text-xs text-stone-700 space-y-1.5">
           <div className="flex justify-between">
             <span className="text-stone-500">Abono:</span>
-            <span className="font-mono font-bold text-stone-800">{payment.id}</span>
+            <span className="font-mono font-bold text-stone-800">{paymentDisplayCode(payment)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-stone-500">Importe:</span>

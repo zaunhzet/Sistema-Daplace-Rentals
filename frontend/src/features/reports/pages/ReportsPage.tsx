@@ -16,6 +16,8 @@ import type { LiquidationReport } from '../types';
 import { propertyService } from '../../properties';
 import type { Property } from '../../properties/types';
 import { useAuth } from '../../auth/AuthContext';
+import { guaranteeDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
+import { PaymentRecipientBadge } from '../../payments/components/PaymentRecipientBadge';
 
 const MESES = [
   { value: 1, label: 'Enero' },
@@ -155,12 +157,11 @@ export const ReportsPage: React.FC = () => {
     }
   }, [selectedPropiedadId, selectedMes, selectedAnio]);
 
-  // Manejador de descarga de CSV (HU-12)
-  const handleExportCsv = async () => {
+  const handleExportExcel = async () => {
     if (!selectedPropiedadId) return;
     setExporting(true);
     try {
-      const { blob, filename } = await reportService.downloadLiquidacionCsv({
+      const { blob, filename } = await reportService.downloadLiquidacionExcel({
         propiedadId: selectedPropiedadId,
         mes: selectedMes,
         anio: selectedAnio,
@@ -174,7 +175,7 @@ export const ReportsPage: React.FC = () => {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch (err: any) {
-      setError(err.message || 'Error al exportar liquidación a CSV');
+      setError(err.message || 'Error al exportar liquidación a Excel');
     } finally {
       setExporting(false);
     }
@@ -208,12 +209,12 @@ export const ReportsPage: React.FC = () => {
             Actualizar
           </button>
           <button
-            onClick={handleExportCsv}
+            onClick={handleExportExcel}
             disabled={exporting || loading || !report}
             className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
-            {exporting ? 'Generando CSV...' : 'Descargar Liquidación (CSV)'}
+            {exporting ? 'Generando Excel...' : 'Descargar Liquidación (Excel)'}
           </button>
         </div>
       </div>
@@ -444,9 +445,10 @@ export const ReportsPage: React.FC = () => {
                     <thead>
                       <tr className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
                         <th className="px-4 py-3">Fecha Pago</th>
-                        <th className="px-4 py-3">ID Reserva</th>
+                        <th className="px-4 py-3">Código Reserva</th>
                         <th className="px-4 py-3">Concepto</th>
                         <th className="px-4 py-3">Método</th>
+                        <th className="px-4 py-3">Destinatario</th>
                         <th className="px-4 py-3">Referencia</th>
                         <th className="px-4 py-3 text-right">Monto</th>
                       </tr>
@@ -455,9 +457,10 @@ export const ReportsPage: React.FC = () => {
                       {report.ingresos.map((item) => (
                         <tr key={item.pagoId} className="hover:bg-gray-50">
                           <td className="whitespace-nowrap px-4 py-3 text-gray-700">{item.fechaPago}</td>
-                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{item.reservaId}</td>
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{reservationDisplayCode({ id: item.reservaId, codigo: item.reservaCodigo })}</td>
                           <td className="whitespace-nowrap px-4 py-3 text-gray-800 font-medium">{item.concepto}</td>
                           <td className="whitespace-nowrap px-4 py-3 text-gray-600">{item.metodoPago}</td>
+                          <td className="px-4 py-3"><PaymentRecipientBadge beneficiarioTipo={item.beneficiarioTipo} beneficiarioNombre={item.beneficiarioNombre} /></td>
                           <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{item.referenciaOperacion}</td>
                           <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-emerald-700">
                             {formatMoney(item.monto, report.moneda)}
@@ -521,8 +524,8 @@ export const ReportsPage: React.FC = () => {
                   <table className="min-w-full divide-y divide-gray-200 text-sm">
                     <thead>
                       <tr className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                        <th className="px-4 py-3">ID Garantía</th>
-                        <th className="px-4 py-3">ID Reserva</th>
+                        <th className="px-4 py-3">Código Garantía</th>
+                        <th className="px-4 py-3">Código Reserva</th>
                         <th className="px-4 py-3">Estado Custodia</th>
                         <th className="px-4 py-3 text-right">Monto en Depósito</th>
                       </tr>
@@ -530,8 +533,8 @@ export const ReportsPage: React.FC = () => {
                     <tbody className="divide-y divide-gray-200 bg-white">
                       {report.garantias.map((item) => (
                         <tr key={item.garantiaId} className="hover:bg-gray-50">
-                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{item.garantiaId}</td>
-                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{item.reservaId}</td>
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{guaranteeDisplayCode({ id: item.garantiaId, codigo: item.garantiaCodigo, reservaCodigo: item.reservaCodigo })}</td>
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{reservationDisplayCode({ id: item.reservaId, codigo: item.reservaCodigo })}</td>
                           <td className="whitespace-nowrap px-4 py-3">
                             <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                               {item.estado}

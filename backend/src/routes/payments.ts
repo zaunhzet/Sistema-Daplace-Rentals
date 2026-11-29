@@ -86,6 +86,11 @@ export function processAccountReference(rawRef?: string | null): ProcessedAccoun
     return { mask: null, fingerprint: null };
   }
 
+  if (/^\d{4}$/.test(trimmed)) {
+    const mask = `****${trimmed}`;
+    return { mask, fingerprint: `MASK:${mask}` };
+  }
+
   // 1. Detección y validación de formato previamente enmascarado
   if (trimmed.includes('*')) {
     const STRICT_MASK_REGEX = /^\*{4}\d{4}$/;
@@ -234,6 +239,7 @@ export function formatPaymentResponse(pago: any) {
   return {
     id: pago.id,
     reservaId: pago.reservaId,
+    reservaCodigo: pago.reserva?.codigo || undefined,
     propiedadId: pago.reserva?.propiedadId || pago.reserva?.propiedad?.id || '',
     propiedadNombre: pago.reserva?.propiedad?.nombre || '',
     huespedId: pago.reserva?.huespedId || pago.reserva?.huesped?.id || '',
@@ -284,7 +290,7 @@ export const PAYMENT_INCLUDES = {
 
 export function registerPaymentsRoutes(prisma: PrismaClient): FastifyPluginAsync {
   return async (app) => {
-    // Todas las operaciones financieras exigen rol administrativo (ADMIN u OPERADOR)
+    // La gestión de pagos exige rol administrativo; el resumen permite consultar reservas propias.
     const authGuard = requireAuth(['ADMIN', 'OPERADOR']);
 
     // 1. Listar pagos con filtros
@@ -348,12 +354,18 @@ export function registerPaymentsRoutes(prisma: PrismaClient): FastifyPluginAsync
 
       if (search && search.trim()) {
         const term = search.trim();
+        const abonoCode = /^ABN-([0-9a-f]{1,12})$/i.exec(term)?.[1];
+        const abonoIdPrefix = abonoCode && abonoCode.length > 8
+          ? `${abonoCode.slice(0, 8)}-${abonoCode.slice(8)}`
+          : abonoCode;
         where.OR = [
+          ...(abonoIdPrefix ? [{ id: { startsWith: abonoIdPrefix, mode: 'insensitive' as const } }] : []),
           { referenciaOperacion: { contains: term, mode: 'insensitive' } },
           { notas: { contains: term, mode: 'insensitive' } },
           {
             reserva: {
               OR: [
+                { codigo: { contains: term, mode: 'insensitive' } },
                 { huesped: { nombreCompleto: { contains: term, mode: 'insensitive' } } },
                 { propiedad: { nombre: { contains: term, mode: 'insensitive' } } },
               ],
@@ -422,18 +434,26 @@ export function registerPaymentsRoutes(prisma: PrismaClient): FastifyPluginAsync
     // 4. Resumen financiero de una reserva (HU-05)
     app.get<{
       Params: { id: string };
-    }>('/api/reservas/:id/resumen-financiero', { preHandler: authGuard }, async (request, reply) => {
+    }>('/api/reservas/:id/resumen-financiero', { preHandler: requireAuth(['ADMIN', 'OPERADOR', 'PROPIETARIO']) }, async (request, reply) => {
       const { id: reservaId } = request.params;
 
       const reserva = await prisma.reserva.findUnique({
         where: { id: reservaId },
-        include: { pagos: true },
+        include: { pagos: true, propiedad: { select: { propietarioId: true } } },
       });
 
       if (!reserva) {
         return reply.status(404).send({
           error: { code: 'NOT_FOUND', message: `La reserva "${reservaId}" no existe.`, requestId: request.id },
         });
+      }
+
+      if (request.user?.rol === 'PROPIETARIO') {
+        if (!request.user.usuarioId || reserva.propiedad.propietarioId !== request.user.usuarioId) {
+          return reply.status(403).send({
+            error: { code: 'FORBIDDEN', message: 'No tiene autorización para consultar los pagos de esta reserva.', requestId: request.id },
+          });
+        }
       }
 
       const montoAcordado = new Prisma.Decimal(reserva.montoAcordado);

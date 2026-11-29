@@ -95,6 +95,8 @@ class PublicBookingService implements IPublicBookingService {
   private toPublicProperty(p: Property): PublicProperty {
     return {
       id: p.id,
+      codigo: p.codigo,
+      colorHex: p.colorHex,
       nombre: p.nombre,
       direccion: p.direccion,
       capacidadHuespedes: p.capacidadHuespedes || 2,
@@ -264,6 +266,7 @@ class PublicBookingService implements IPublicBookingService {
     return {
       success: true,
       reservaId: createdReservation.id,
+      reservaCodigo: createdReservation.codigo,
       estado: 'SOLICITADA',
       propiedadId: property.id,
       propiedadNombre: property.nombre,

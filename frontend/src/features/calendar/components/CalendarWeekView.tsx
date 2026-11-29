@@ -3,6 +3,7 @@ import { Users, Clock, ArrowRight, ArrowLeft } from 'lucide-react';
 import type { CalendarDay } from '../types';
 import type { Reservation } from '../../reservations/types';
 import { formatDisplayDate, formatTimeHHmm } from '../../../shared/utils/stayFormatters';
+import { isLastOccupiedDay } from '../utils/occupiedDays';
 
 interface CalendarWeekViewProps {
   days: CalendarDay[];
@@ -137,10 +138,9 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           <p className="mt-1 font-semibold truncate text-[11px] text-stone-900">
                             {checkoutRes.huespedNombre}
                           </p>
-                          <div className="mt-0.5 flex items-center justify-between text-[9px] font-mono text-stone-500">
-                            <span>{checkoutRes.codigo || 'RSV'}</span>
-                            <span>{checkoutRes.estado === 'CONFIRMADA' ? 'Conf.' : 'Sol.'}</span>
-                          </div>
+                          {checkoutRes.cantidadHuespedes && (
+                            <p className="mt-0.5 flex items-center gap-1 text-[10px] text-stone-600"><Users size={11} /> {checkoutRes.cantidadHuespedes} personas</p>
+                          )}
                         </div>
                       )}
 
@@ -161,10 +161,9 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           <p className="mt-1 font-semibold truncate text-[11px] text-purple-950">
                             {checkinRes.huespedNombre}
                           </p>
-                          <div className="mt-0.5 flex items-center justify-between text-[9px] font-mono text-purple-700">
-                            <span>{checkinRes.codigo || 'RSV'}</span>
-                            <span>{checkinRes.cantidadHuespedes ? `${checkinRes.cantidadHuespedes}p` : ''}</span>
-                          </div>
+                          {checkinRes.cantidadHuespedes && (
+                            <p className="mt-0.5 flex items-center gap-1 text-[10px] text-purple-800"><Users size={11} /> {checkinRes.cantidadHuespedes} personas</p>
+                          )}
                         </div>
                       )}
                     </div>
@@ -183,39 +182,30 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           : 'border-amber-200 bg-amber-50/90 text-amber-950'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="rounded bg-[#183b32] px-1.5 py-0.5 font-mono text-[9px] font-bold text-white shadow-2xs">
-                          {mainRes.codigo || mainRes.id.slice(0, 8)}
-                        </span>
-                        <span className="text-[10px] font-semibold">
-                          {mainRes.estado === 'CONFIRMADA' ? 'Confirmada' : 'Solicitada'}
-                        </span>
-                      </div>
-
-                      <p className="mt-1.5 text-xs font-bold truncate text-stone-900">
+                      <p className="text-xs font-bold truncate text-stone-900">
                         {mainRes.huespedNombre}
                       </p>
 
-                      <div className="mt-1 flex items-center justify-between text-[10px] text-stone-600">
-                        {mainRes.cantidadHuespedes ? (
-                          <span className="flex items-center gap-1">
-                            <Users size={11} className="text-stone-500" /> {mainRes.cantidadHuespedes} pers.
-                          </span>
-                        ) : (
-                          <span className="text-stone-400">Estancia</span>
-                        )}
-
-                        {mainRes.ingreso === dateStr && (
-                          <span className="flex items-center gap-0.5 font-mono text-emerald-700 font-semibold">
-                            <Clock size={10} /> {formatTimeHHmm(mainRes.horaCheckIn, '15:00')}
-                          </span>
-                        )}
-                        {mainRes.salida === dateStr && (
-                          <span className="flex items-center gap-0.5 font-mono text-stone-600">
-                            <Clock size={10} /> {formatTimeHHmm(mainRes.horaCheckOut, '11:00')}
-                          </span>
-                        )}
+                      <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-stone-600">
+                        <Users size={11} /> {mainRes.cantidadHuespedes ? `${mainRes.cantidadHuespedes} personas` : 'Cantidad no indicada'}
                       </div>
+
+                      {(mainRes.ingreso === dateStr || isLastOccupiedDay(dateStr, mainRes.salida)) && (
+                        <div className="mt-2 space-y-1 text-[11px] text-stone-700">
+                          {mainRes.ingreso === dateStr && (
+                            <div className="flex items-center justify-between gap-1 rounded-md bg-white/80 px-1.5 py-1 font-bold">
+                              <span className="flex items-center gap-1"><Clock size={12} /> Ingreso</span>
+                              <span>{formatTimeHHmm(mainRes.horaCheckIn, '15:00')}</span>
+                            </div>
+                          )}
+                          {isLastOccupiedDay(dateStr, mainRes.salida) && (
+                            <div className="flex items-center justify-between gap-1 rounded-md bg-white/80 px-1.5 py-1 font-bold">
+                              <span className="flex items-center gap-1"><Clock size={12} /> Salida</span>
+                              <span>{formatTimeHHmm(mainRes.horaCheckOut, '11:00')}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

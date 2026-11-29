@@ -15,6 +15,7 @@ import { ReservationDateEditModal } from '../../reservations/components/Reservat
 import { createCalendarPageCoordinator } from '../../reservations/services/reservationPageCoordinator';
 import { useAuth } from '../../auth/AuthContext';
 import { loadPersistentState, savePersistentState } from '../../../shared/utils/persistence';
+import { getPropertyColor } from '../../../shared/utils/propertyColor';
 
 export type CalendarViewMode = 'mes' | 'semana' | 'dia';
 
@@ -280,6 +281,7 @@ export const CalendarPage: React.FC = () => {
 
   const selectedProperty = properties.find((p) => p.id === selectedPropertyId);
   const inspectedProperty = selectedProperty;
+  const propertyColor = selectedProperty ? getPropertyColor(selectedProperty) : undefined;
 
   return (
     <div className="w-full space-y-4">
@@ -289,9 +291,6 @@ export const CalendarPage: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Calendario de Disponibilidad
           </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Disponibilidad y ocupación por inmueble según fechas de ingreso y salida.
-          </p>
         </div>
 
         {/* Property Selector */}
@@ -345,7 +344,7 @@ export const CalendarPage: React.FC = () => {
       )}
 
       {/* Month/Week/Day Navigator Toolbar & Summary Metrics */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between rounded-xl border border-stone-200/90 bg-white p-3 shadow-2xs">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between rounded-xl border border-l-4 border-stone-200/90 bg-white p-3 shadow-2xs" style={{ borderLeftColor: propertyColor }}>
         {/* Navigation Controls with Lucide Icons */}
         <div className="flex flex-wrap items-center gap-2">
           {/* View mode switcher */}
@@ -451,6 +450,9 @@ export const CalendarPage: React.FC = () => {
         </div>
       ) : (
         <>
+          {selectedProperty && (
+            <div className="h-1.5 rounded-full" style={{ backgroundColor: propertyColor }} aria-label={`Color del inmueble ${selectedProperty.nombre}`} role="img" />
+          )}
           {viewMode === 'mes' && (
             <CalendarGrid
               days={days}

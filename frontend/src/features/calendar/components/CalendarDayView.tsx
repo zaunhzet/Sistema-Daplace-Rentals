@@ -11,6 +11,7 @@ import type { CalendarDay } from '../types';
 import type { Property } from '../../properties/types';
 import type { Reservation } from '../../reservations/types';
 import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 import {
   formatDisplayDate,
   formatTimeHHmm,
@@ -183,7 +184,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200/80 pb-3">
                   <div className="flex items-center gap-2">
-                    <TechnicalIdBadge id={res.id} code={res.codigo} />
+                    <TechnicalIdBadge id={res.id} code={reservationDisplayCode(res)} />
                     <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-mono text-stone-600">
                       Canal: {formatChannelLabel(res.origen)}
                     </span>

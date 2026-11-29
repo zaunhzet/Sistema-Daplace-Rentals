@@ -14,6 +14,7 @@ import {
   formatFileSizeKb,
 } from '../utils/imageCompression';
 import { PropietarioFormModal } from './PropietarioFormModal';
+import { getPropertyColor } from '../../../shared/utils/propertyColor';
 
 interface PropertyFormModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
   onOwnerCreated,
 }) => {
   const [nombre, setNombre] = useState('');
+  const [colorHex, setColorHex] = useState('#8B3A62');
   const [propietarioId, setPropietarioId] = useState('');
   const [direccion, setDireccion] = useState('');
   const [estadoOperativo, setEstadoOperativo] = useState<EstadoOperativo>('OPERATIVA');
@@ -62,6 +64,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
   useEffect(() => {
     if (propertyToEdit) {
       setNombre(propertyToEdit.nombre);
+      setColorHex(getPropertyColor(propertyToEdit));
       setPropietarioId(propertyToEdit.propietarioId);
       setDireccion(propertyToEdit.direccion);
       setEstadoOperativo(propertyToEdit.estadoOperativo);
@@ -72,6 +75,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
       setMoneda(propertyToEdit.moneda || 'PEN');
     } else {
       setNombre('');
+      setColorHex(getPropertyColor({ id: String(Date.now()) }));
       setPropietarioId(propietarios.length > 0 ? propietarios[0].id : '');
       setDireccion('');
       setEstadoOperativo('OPERATIVA');
@@ -159,6 +163,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
 
     const dto: CreatePropertyDto = {
       nombre,
+      colorHex,
       propietarioId,
       direccion,
       estadoOperativo,
@@ -337,6 +342,26 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
               }`}
             />
             {errors.nombre && <p className="mt-1 text-xs text-red-600 font-medium">{errors.nombre}</p>}
+          </div>
+
+          {/* Propietario */}
+          <div>
+            <label htmlFor="prop-color" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-700">
+              Color de la propiedad
+            </label>
+            <div className="flex items-center gap-3 rounded-xl border border-stone-300 px-3 py-2">
+              <input
+                id="prop-color"
+                type="color"
+                value={colorHex}
+                onChange={(e) => setColorHex(e.target.value)}
+                className="h-9 w-14 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+                aria-label="Elegir color de la propiedad"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-stone-800">{colorHex.toUpperCase()}</p>
+              </div>
+            </div>
           </div>
 
           {/* Propietario */}

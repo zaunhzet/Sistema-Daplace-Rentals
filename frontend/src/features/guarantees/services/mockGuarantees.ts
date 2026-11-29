@@ -3,7 +3,9 @@ import type { Guarantee } from '../types';
 export const INITIAL_GUARANTEES_MOCK: Guarantee[] = [
   {
     id: 'gar-01',
+    codigo: 'GAR-000001',
     reservaId: 'res-01',
+    reservaCodigo: 'RSV-000001',
     propiedadId: 'prop-01',
     propiedadNombre: 'Departamento Miraflores Malecón Balta',
     huespedId: 'hue-01',
@@ -31,7 +33,9 @@ export const INITIAL_GUARANTEES_MOCK: Guarantee[] = [
   },
   {
     id: 'gar-02',
+    codigo: 'GAR-000002',
     reservaId: 'res-02',
+    reservaCodigo: 'RSV-000002',
     propiedadId: 'prop-03',
     propiedadNombre: 'Loft Ejecutivo San Isidro Golf',
     huespedId: 'hue-02',

@@ -45,6 +45,7 @@ export interface CreatePaymentEvidenceDto {
 export interface Payment {
   id: string;
   reservaId: string;
+  reservaCodigo?: string;
   propiedadId: string;
   propiedadNombre: string;
   huespedId: string;

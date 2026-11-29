@@ -19,6 +19,7 @@ import type {
   PublicBookingResult,
   PublicAvailabilityCheck,
 } from '../types';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 export const PublicBookingRequestPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -192,8 +193,8 @@ export const PublicBookingRequestPage: React.FC = () => {
               ¡Solicitud de Reserva Recibida!
             </h1>
             <p className="text-xs text-stone-500 max-w-md mx-auto">
-              Tu solicitud fue registrada bajo el identificador único{' '}
-              <strong className="font-mono text-stone-800 font-bold">{bookingResult.reservaId}</strong>.
+              Tu solicitud fue registrada con el código{' '}
+              <strong className="font-mono text-stone-800 font-bold">{bookingResult.reservaId ? reservationDisplayCode({ id: bookingResult.reservaId, codigo: bookingResult.reservaCodigo }) : 'pendiente'}</strong>.
             </p>
           </div>
 

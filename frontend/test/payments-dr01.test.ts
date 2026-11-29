@@ -64,6 +64,8 @@ describe('DR-01-FIX: Pagos y Evidencias Documentales — Frontend Unit & Service
     const masked2 = maskRestrictedAccountReference('****4444');
     assert.equal(masked2, '****4444');
 
+    assert.equal(maskRestrictedAccountReference('4589'), '****4589');
+
     // Rechazo de máscaras ambiguas o mixtas
     assert.throws(() => {
       maskRestrictedAccountReference('123*456');

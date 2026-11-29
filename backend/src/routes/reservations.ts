@@ -18,6 +18,7 @@ import {
 } from '../modules/reservations/expirationClock.js';
 import { expireLockedReservation } from '../modules/reservations/expirationService.js';
 import { scheduleExpirationNotice } from '../modules/reservations/expirationNoticeService.js';
+import { requireTurnoverAvailability } from '../modules/reservations/turnoverConflict.js';
 
 const ALLOWED_RESERVATION_ORIGINS = ['WEB', 'DIRECTO', 'AIRBNB'] as const;
 const ALLOWED_CURRENCIES = ['PEN', 'USD'] as const;
@@ -546,6 +547,7 @@ export function registerReservationsRoutes(
 
         try {
           const result = await prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "propiedades" WHERE id = ${propiedadId} FOR UPDATE;`;
             // A. Verificar propiedad
             const propiedad = await tx.propiedad.findUnique({ where: { id: propiedadId } });
             if (!propiedad) {
@@ -609,6 +611,13 @@ export function registerReservationsRoutes(
               (err as any).code = 'RESERVATION_CONFLICT';
               throw err;
             }
+
+            await requireTurnoverAvailability(tx, propiedadId, {
+              ingreso,
+              salida,
+              horaCheckIn,
+              horaCheckOut,
+            });
 
             // D. Resolver política de expiración backend (inmune a parámetros del cliente)
             const policy = await effectiveExpirationProvider({ origen, propiedadId });
@@ -918,6 +927,14 @@ export function registerReservationsRoutes(
               throw err;
             }
 
+            await tx.$queryRaw`SELECT id FROM "propiedades" WHERE id = ${reserva.propiedadId} FOR UPDATE;`;
+            await requireTurnoverAvailability(tx, reserva.propiedadId, {
+              ingreso: reserva.ingreso.toISOString().slice(0, 10),
+              salida: reserva.salida.toISOString().slice(0, 10),
+              horaCheckIn: reserva.horaCheckIn,
+              horaCheckOut: reserva.horaCheckOut,
+            }, reserva.id);
+
             const resUpdated = await tx.reserva.update({
               where: { id },
               data: { estado: 'CONFIRMADA' },
@@ -1125,6 +1142,14 @@ export function registerReservationsRoutes(
               (err as any).code = 'RESERVATION_CONFLICT';
               throw err;
             }
+
+            await tx.$queryRaw`SELECT id FROM "propiedades" WHERE id = ${reserva.propiedadId} FOR UPDATE;`;
+            await requireTurnoverAvailability(tx, reserva.propiedadId, {
+              ingreso,
+              salida,
+              horaCheckIn: reserva.horaCheckIn,
+              horaCheckOut: reserva.horaCheckOut,
+            }, reserva.id);
 
             const resUpdated = await tx.reserva.update({
               where: { id },

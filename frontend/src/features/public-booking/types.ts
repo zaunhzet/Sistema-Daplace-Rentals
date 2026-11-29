@@ -9,6 +9,8 @@
 
 export interface PublicProperty {
   id: string;
+  codigo?: string;
+  colorHex?: string | null;
   nombre: string;
   direccion: string;
   capacidadHuespedes: number;
@@ -39,6 +41,7 @@ export interface PublicAvailabilityCheck {
 export interface PublicBookingResult {
   success: boolean;
   reservaId?: string;
+  reservaCodigo?: string;
   estado?: 'SOLICITADA';
   propiedadId?: string;
   propiedadNombre?: string;

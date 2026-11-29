@@ -2,6 +2,7 @@ import React from 'react';
 import { X, ShieldCheck, ShieldAlert, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import type { Guarantee } from '../types';
 import { formatMoney, toCents } from '../../../shared/money';
+import { guaranteeDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface GuaranteeDetailModalProps {
   guarantee: Guarantee | null;
@@ -37,7 +38,7 @@ export const GuaranteeDetailModal: React.FC<GuaranteeDetailModalProps> = ({
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#5E6C5B]">
               LIBRO DE MOVIMIENTOS DE GARANTÍA
             </span>
-            <span className="font-mono text-xs text-stone-400">• {guarantee.id}</span>
+            <span className="font-mono text-xs text-stone-500">• {guaranteeDisplayCode(guarantee)}</span>
           </div>
 
           <div className="mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -116,7 +117,7 @@ export const GuaranteeDetailModal: React.FC<GuaranteeDetailModalProps> = ({
             </div>
             <div>
               <span className="text-stone-500">Reserva vinculada:</span>{' '}
-              <span className="font-mono font-semibold text-stone-800">{guarantee.reservaId}</span>
+              <span className="font-mono font-semibold text-stone-800">{reservationDisplayCode({ id: guarantee.reservaId, codigo: guarantee.reservaCodigo })}</span>
             </div>
             <div>
               <span className="text-stone-500">Fecha registro:</span>{' '}

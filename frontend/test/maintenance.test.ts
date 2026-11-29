@@ -40,6 +40,26 @@ describe('Maintenance & Work Orders Module (HU-10, HU-14, HU-16, HU-17) — Fron
     assert.equal(newOrder.estado, 'PENDIENTE');
   });
 
+  it('La orden y el check-out conservan la propiedad seleccionada de sus datos de origen', async () => {
+    const order = await maintenanceService.createOrder({
+      propiedadId: 'prop-02',
+      titulo: 'Revisar cerradura',
+      descripcion: 'Comprobar el funcionamiento de la cerradura principal.',
+    });
+    assert.equal(order.propiedadId, 'prop-02');
+    assert.equal(order.propiedadNombre, 'Suite Boutique Barranco Tradicional');
+
+    const checkout = await maintenanceService.registerCheckout({
+      reservaId: 'res-02',
+      conforme: true,
+      generarOrdenMantenimiento: true,
+    });
+    const orders = await maintenanceService.getOrders();
+    const generatedOrder = orders.find((item) => item.id === checkout.ordenTrabajo?.id);
+    assert.equal(generatedOrder?.reservaId, 'res-02');
+    assert.equal(generatedOrder?.propiedadId, 'prop-03');
+  });
+
   it('3. HU-10: Inspección de check-out con incidencias crea automáticamente orden de trabajo', async () => {
     const result = await maintenanceService.registerCheckout({
       reservaId: 'res-test-checkout-10',
@@ -75,6 +95,20 @@ describe('Maintenance & Work Orders Module (HU-10, HU-14, HU-16, HU-17) — Fron
     assert.equal(updated.costoReal, 145.5);
     assert.equal(updated.notasResolucion, 'Trabajo concluido conforme a especificaciones.');
     assert.ok(updated.completadoEn);
+  });
+
+  it('Marca una orden pendiente como en progreso y conserva su estado al recargar', async () => {
+    const order = await maintenanceService.createOrder({
+      propiedadId: 'prop-01',
+      titulo: 'Preparar habitación',
+      descripcion: 'Revisar instalaciones y preparar la habitación para el próximo huésped.',
+    });
+    const started = await maintenanceService.updateOrderStatus(order.id, { estado: 'EN_PROGRESO' });
+    const persisted = (await maintenanceService.getOrders()).find((item) => item.id === order.id);
+    assert.equal(started.estado, 'EN_PROGRESO');
+    assert.equal(persisted?.estado, 'EN_PROGRESO');
+    assert.equal(persisted?.completadoEn, null);
+    assert.equal(persisted?.propiedadNombre, order.propiedadNombre);
   });
 
   it('5. HU-14 y HU-17: Asigna operario de campo y avanza estado a EN_PROGRESO', async () => {

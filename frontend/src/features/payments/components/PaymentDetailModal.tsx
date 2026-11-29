@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, AlertCircle, Ban, FileText, ExternalLink, Plus } from 'lucide-react';
 import type { Payment, PaymentEvidence } from '../types';
 import { formatMoney } from '../../../shared/money';
+import { paymentDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 import { paymentService } from '../services/paymentService';
 
 interface PaymentDetailModalProps {
@@ -102,7 +103,7 @@ export const PaymentDetailModal: React.FC<PaymentDetailModalProps> = ({
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#5E6C5B]">
               COMPROBANTE DE ABONO
             </span>
-            <span className="font-mono text-xs text-stone-400">• {payment.id}</span>
+            <span className="font-mono text-xs text-stone-600">Código: {paymentDisplayCode(payment)}</span>
           </div>
           <div className="mt-2 flex items-center justify-between">
             <div className="text-2xl font-bold font-mono text-stone-900">
@@ -140,7 +141,7 @@ export const PaymentDetailModal: React.FC<PaymentDetailModalProps> = ({
             <div className="grid grid-cols-2 gap-2 text-stone-700">
               <div>
                 <span className="text-stone-500">Reserva:</span>{' '}
-                <strong className="text-stone-900 font-mono">{payment.reservaId}</strong>
+                <strong className="text-stone-900 font-mono">{reservationDisplayCode({ id: payment.reservaId, codigo: payment.reservaCodigo })}</strong>
               </div>
               <div>
                 <span className="text-stone-500">Huésped:</span>{' '}

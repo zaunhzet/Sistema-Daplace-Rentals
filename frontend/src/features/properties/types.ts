@@ -23,6 +23,7 @@ export interface CreatePropietarioDto {
 export interface Property {
   id: string;
   codigo?: string;
+  colorHex?: string | null;
   nombre: string;
   propietarioId: string;
   propietarioCodigo?: string;
@@ -60,6 +61,7 @@ export type PropertyCoverImageDraft =
 
 export interface CreatePropertyDto {
   nombre: string;
+  colorHex?: string;
   propietarioId: string;
   direccion: string;
   estadoOperativo?: EstadoOperativo;
@@ -72,6 +74,7 @@ export interface CreatePropertyDto {
 
 export interface UpdatePropertyDto {
   nombre?: string;
+  colorHex?: string;
   propietarioId?: string;
   direccion?: string;
   estadoOperativo?: EstadoOperativo;

@@ -12,11 +12,13 @@ import {
 const ALLOWED_OPERATING_STATUS = ['OPERATIVA', 'EN_MANTENIMIENTO', 'INACTIVA'] as const;
 const ALLOWED_PUBLISHING_STATUS = ['PUBLICADA', 'BORRADOR', 'PAUSADA'] as const;
 const ALLOWED_CURRENCIES = ['PEN', 'USD'] as const;
+const COLOR_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{2,64}$/;
 
 interface SerializablePropertyRow {
   id: string;
   codigo: string | null;
+  colorHex: string | null;
   nombre: string;
   propietarioId: string;
   estadoOperativo: string;
@@ -41,6 +43,7 @@ function serializeProperty(row: SerializablePropertyRow, signedUrl: string | nul
   return {
     id: row.id,
     codigo: row.codigo || undefined,
+    colorHex: row.colorHex,
     nombre: row.nombre,
     propietarioId: row.propietarioId,
     propietarioCodigo: row.propietario?.codigo || undefined,
@@ -429,6 +432,7 @@ export function registerPropertiesRoutes(
       Body: {
         id?: string;
         nombre: string;
+        colorHex?: string;
         propietarioId: string;
         direccion: string;
         estadoOperativo?: 'OPERATIVA' | 'EN_MANTENIMIENTO' | 'INACTIVA';
@@ -445,6 +449,7 @@ export function registerPropertiesRoutes(
         const {
           id,
           nombre,
+          colorHex,
           propietarioId,
           direccion,
           estadoOperativo = 'OPERATIVA',
@@ -472,6 +477,12 @@ export function registerPropertiesRoutes(
               message: 'El nombre de la propiedad es obligatorio (entre 3 y 150 caracteres).',
               requestId: request.id,
             },
+          });
+        }
+
+        if (colorHex !== undefined && (typeof colorHex !== 'string' || !COLOR_HEX_REGEX.test(colorHex))) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'El color debe tener el formato #RRGGBB.', requestId: request.id },
           });
         }
 
@@ -584,6 +595,7 @@ export function registerPropertiesRoutes(
             data: {
               ...(id ? { id } : {}),
               nombre: nombre.trim(),
+              ...(colorHex !== undefined ? { colorHex: colorHex.toUpperCase() } : {}),
               propietarioId,
               direccion: direccion.trim(),
               estadoOperativo,
@@ -623,6 +635,7 @@ export function registerPropertiesRoutes(
       Params: { id: string };
       Body: {
         nombre?: string;
+        colorHex?: string;
         propietarioId?: string;
         direccion?: string;
         estadoOperativo?: 'OPERATIVA' | 'EN_MANTENIMIENTO' | 'INACTIVA';
@@ -661,6 +674,12 @@ export function registerPropertiesRoutes(
               message: 'El nombre de la propiedad debe tener al menos 3 caracteres.',
               requestId: request.id,
             },
+          });
+        }
+
+        if (body.colorHex !== undefined && (typeof body.colorHex !== 'string' || !COLOR_HEX_REGEX.test(body.colorHex))) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'El color debe tener el formato #RRGGBB.', requestId: request.id },
           });
         }
 
@@ -758,6 +777,7 @@ export function registerPropertiesRoutes(
             where: { id },
             data: {
               ...(body.nombre !== undefined ? { nombre: body.nombre.trim() } : {}),
+              ...(body.colorHex !== undefined ? { colorHex: body.colorHex.toUpperCase() } : {}),
               ...(body.propietarioId !== undefined ? { propietarioId: body.propietarioId } : {}),
               ...(body.direccion !== undefined ? { direccion: body.direccion.trim() } : {}),
               ...(body.estadoOperativo !== undefined ? { estadoOperativo: body.estadoOperativo } : {}),

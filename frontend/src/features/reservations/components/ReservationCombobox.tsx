@@ -3,6 +3,7 @@ import { Search, Loader2, Check, AlertCircle, X, ChevronDown } from 'lucide-reac
 import type { Reservation } from '../types';
 import { reservationService } from '../services/reservationService';
 import { formatDisplayDate, formatNights } from '../../../shared/utils/stayFormatters';
+import { reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 export interface ReservationComboboxProps {
   id?: string;
@@ -256,11 +257,11 @@ export const ReservationCombobox: React.FC<ReservationComboboxProps> = ({
           role="button"
           aria-haspopup="listbox"
           aria-expanded={false}
-          aria-label={`Reserva seleccionada: ${selectedReservation.codigo || selectedReservation.id}`}
+          aria-label={`Reserva seleccionada: ${reservationDisplayCode(selectedReservation)}`}
         >
           <div className="flex items-center gap-2.5 truncate mr-2">
             <span className="rounded-md bg-[#183b32] px-2 py-0.5 font-mono text-[11px] font-bold text-white shrink-0 shadow-2xs">
-              {selectedReservation.codigo || selectedReservation.id.slice(0, 8)}
+              {reservationDisplayCode(selectedReservation)}
             </span>
             <div className="truncate text-stone-800">
               <span className="font-semibold text-stone-900">{selectedReservation.huespedNombre}</span>
@@ -396,7 +397,7 @@ export const ReservationCombobox: React.FC<ReservationComboboxProps> = ({
                         <div className="flex flex-col gap-0.5 truncate mr-2">
                           <div className="flex items-center gap-2">
                             <span className="rounded bg-[#183b32] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-2xs">
-                              {r.codigo || r.id.slice(0, 8)}
+                              {reservationDisplayCode(r)}
                             </span>
                             <span className="font-semibold text-stone-900 truncate">
                               {r.huespedNombre}

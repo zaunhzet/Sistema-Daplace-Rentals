@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { financialReadService } from '../../payments/services/financialReadService';
 import type { ReservationFinancialSummary as Summary } from '../../payments/types';
 import { formatMoney } from '../../../shared/money';
+import { getRentalPaymentStatus } from './financialStatus';
 
 type SummaryState =
   | { status: 'loading' }
@@ -78,6 +79,9 @@ export function ReservationFinancialSummary({
               <dd className="font-semibold">{formatMoney(state.summary.saldoPendiente, state.summary.moneda)}</dd>
             </div>
           </dl>
+          <p className="mt-3 text-xs font-semibold text-stone-700">
+            {getRentalPaymentStatus(state.summary)}
+          </p>
           {state.summary.tieneSobrepago && state.summary.montoSobrepago && (
             <p className="mt-3 text-sm text-amber-800">
               Sobrepago de {formatMoney(state.summary.montoSobrepago, state.summary.moneda)}

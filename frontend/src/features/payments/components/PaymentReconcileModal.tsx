@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Payment, ReconcilePaymentDto } from '../types';
 import { formatMoney } from '../../../shared/money';
+import { paymentDisplayCode, reservationDisplayCode } from '../../../shared/utils/displayCodes';
 
 interface PaymentReconcileModalProps {
   payment: Payment | null;
@@ -83,11 +84,11 @@ export const PaymentReconcileModal: React.FC<PaymentReconcileModalProps> = ({
         <div className="mb-5 rounded-2xl border border-stone-200 bg-stone-50/80 p-4 text-xs text-stone-700 space-y-1.5">
           <div className="flex justify-between">
             <span className="text-stone-500">Abono:</span>
-            <span className="font-mono font-bold text-stone-800">{payment.id}</span>
+            <span className="font-mono font-bold text-stone-800">{paymentDisplayCode(payment)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-stone-500">Reserva:</span>
-            <span className="font-semibold text-stone-800">{payment.reservaId}</span>
+            <span className="font-semibold text-stone-800">{reservationDisplayCode({ id: payment.reservaId, codigo: payment.reservaCodigo })}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-stone-500">Huésped:</span>
