@@ -65,12 +65,20 @@ export const ReservationsPage: React.FC = () => {
 
   // Notifications
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const showSuccess = (msg: string) => {
     setSuccessMessage(msg);
+    setWarningMessage(null);
     setErrorMessage(null);
     setTimeout(() => setSuccessMessage(null), 5000);
+  };
+
+  const showWarning = (msg: string) => {
+    setWarningMessage(msg);
+    setErrorMessage(null);
+    setTimeout(() => setWarningMessage(null), 8000);
   };
 
   const showError = (msg: string) => {
@@ -138,7 +146,26 @@ export const ReservationsPage: React.FC = () => {
   const handleCreateReservation = async (dto: CreateReservationDto) => {
     try {
       const created = await reservationService.createReservation(dto);
-      showSuccess(`Solicitud de reserva ${created.id} registrada con éxito.`);
+      const emailStatus = created.notificacionCorreo?.estado;
+      const emailTarget = created.notificacionCorreo?.destinatario;
+
+      if (emailStatus === 'ENVIADO' && emailTarget) {
+        showSuccess(
+          `Solicitud de reserva ${created.codigo || created.id} registrada y resumen enviado a ${emailTarget}.`
+        );
+      } else if (emailStatus === 'OMITIDO_SIN_CORREO') {
+        showSuccess(`Solicitud de reserva ${created.codigo || created.id} registrada con éxito.`);
+        showWarning(
+          `El huésped ${created.huespedNombre} no tiene correo electrónico registrado; no se envió el resumen por correo.`
+        );
+      } else if (emailStatus === 'FALLIDO') {
+        showSuccess(`Solicitud de reserva ${created.codigo || created.id} registrada con éxito.`);
+        showWarning(
+          'No se pudo enviar el correo resumen al huésped. La reserva fue guardada y puedes reintentarlo desde su detalle.'
+        );
+      } else {
+        showSuccess(`Solicitud de reserva ${created.codigo || created.id} registrada con éxito.`);
+      }
       await loadData();
     } catch (err: unknown) {
       try {
@@ -255,6 +282,22 @@ export const ReservationsPage: React.FC = () => {
             type="button"
             onClick={() => setSuccessMessage(null)}
             className="text-xs font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {warningMessage && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-amber-900 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <span>{warningMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWarningMessage(null)}
+            className="text-xs font-bold text-amber-800 hover:text-amber-950 cursor-pointer"
           >
             Cerrar
           </button>

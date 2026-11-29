@@ -226,6 +226,7 @@ model Reserva {
   avisos                AvisoReserva[]
   ordenesTrabajo        OrdenTrabajo[]
   notificacionesInternas NotificacionInterna[]
+  notificacionesCorreo  NotificacionCorreo[]
 
   @@index([propiedadId, ingreso, salida])
   @@index([huespedId])
@@ -626,4 +627,39 @@ model NotificacionInterna {
   @@index([reservaId])
   @@index([ordenTrabajoId])
   @@map("notificaciones_internas")
+}
+
+enum TipoNotificacionCorreo {
+  RESUMEN_RESERVA
+}
+
+enum EstadoEnvioCorreo {
+  PENDIENTE
+  ENVIADO
+  FALLIDO
+  OMITIDO_SIN_CORREO
+}
+
+model NotificacionCorreo {
+  id                 String                 @id @default(uuid())
+  reservaId          String
+  tipo               TipoNotificacionCorreo @default(RESUMEN_RESERVA)
+  origen             String                 @default("AUTOMATICO")
+  claveIdempotencia  String?                @unique
+  destinatario       String?
+  asunto             String
+  estado             EstadoEnvioCorreo      @default(PENDIENTE)
+  proveedor          String?
+  proveedorMensajeId String?
+  errorMensaje       String?
+  intentos           Int                    @default(0)
+  enviadoEn          DateTime?              @db.Timestamptz(3)
+  creadoEn           DateTime               @default(now()) @db.Timestamptz(3)
+  actualizadoEn      DateTime               @updatedAt @db.Timestamptz(3)
+
+  reserva            Reserva                @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+
+  @@index([reservaId, creadoEn])
+  @@index([estado])
+  @@map("notificaciones_correo")
 }

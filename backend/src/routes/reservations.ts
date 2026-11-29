@@ -19,6 +19,15 @@ import {
 import { expireLockedReservation } from '../modules/reservations/expirationService.js';
 import { scheduleExpirationNotice } from '../modules/reservations/expirationNoticeService.js';
 import { requireTurnoverAvailability } from '../modules/reservations/turnoverConflict.js';
+import {
+  createEmailServiceFromEnv,
+  type EmailService,
+} from '../shared/email/emailService.js';
+import {
+  ReservationEmailService,
+  serializeEmailNotification,
+  type SerializedEmailNotification,
+} from '../modules/reservations/reservationEmailService.js';
 
 const ALLOWED_RESERVATION_ORIGINS = ['WEB', 'DIRECTO', 'AIRBNB'] as const;
 const ALLOWED_CURRENCIES = ['PEN', 'USD'] as const;
@@ -111,10 +120,13 @@ export function registerReservationsRoutes(
   prisma: PrismaClient,
   politicaAdelantoProvider?: PoliticaAdelantoProvider,
   expirationPolicyProvider?: ExpirationPolicyProvider,
-  expirationClock?: ExpirationClock
+  expirationClock?: ExpirationClock,
+  emailService?: EmailService
 ): FastifyPluginAsync {
   const effectiveExpirationProvider = expirationPolicyProvider || defaultExpirationPolicyProvider;
   const effectiveClock = expirationClock || productionExpirationClock;
+  const effectiveEmailService = emailService || createEmailServiceFromEnv();
+  const reservationEmailService = new ReservationEmailService(prisma, effectiveEmailService);
 
   return async (app) => {
     // 1. Consultar disponibilidad de una propiedad en un intervalo [ingreso, salida)
@@ -271,6 +283,11 @@ export function registerReservationsRoutes(
           huespedId: r.huespedId,
           huespedNombre: r.huesped?.nombreCompleto,
           huespedContacto: r.huesped?.telefono || r.huesped?.email || undefined,
+          huespedEmail: r.huesped?.email || undefined,
+          notificacionCorreo:
+            Array.isArray(r.notificacionesCorreo) && r.notificacionesCorreo[0]
+              ? serializeEmailNotification(r.notificacionesCorreo[0])
+              : undefined,
           ingreso: r.ingreso instanceof Date ? r.ingreso.toISOString().slice(0, 10) : r.ingreso,
           salida: r.salida instanceof Date ? r.salida.toISOString().slice(0, 10) : r.salida,
           noches: r.noches,
@@ -300,6 +317,10 @@ export function registerReservationsRoutes(
         const includeRelations = {
           propiedad: { select: { id: true, nombre: true } },
           huesped: { select: { id: true, nombreCompleto: true, email: true, telefono: true } },
+          notificacionesCorreo: {
+            orderBy: { creadoEn: 'desc' as const },
+            take: 1,
+          },
         };
 
         if (page !== undefined) {
@@ -355,6 +376,10 @@ export function registerReservationsRoutes(
           include: {
             propiedad: { select: { id: true, nombre: true, direccion: true } },
             huesped: { select: { id: true, nombreCompleto: true, email: true, telefono: true, tipoDocumento: true, numeroDocumento: true } },
+            notificacionesCorreo: {
+              orderBy: { creadoEn: 'desc' },
+              take: 1,
+            },
           },
         });
 
@@ -376,6 +401,10 @@ export function registerReservationsRoutes(
           huespedId: r.huespedId,
           huespedNombre: r.huesped.nombreCompleto,
           huespedContacto: r.huesped.telefono || r.huesped.email || undefined,
+          huespedEmail: r.huesped.email || undefined,
+          notificacionCorreo: r.notificacionesCorreo[0]
+            ? serializeEmailNotification(r.notificacionesCorreo[0])
+            : undefined,
           ingreso: r.ingreso.toISOString().slice(0, 10),
           salida: r.salida.toISOString().slice(0, 10),
           noches: r.noches,
@@ -730,6 +759,18 @@ export function registerReservationsRoutes(
             return created;
           });
 
+          // Enviar correo resumen post-commit: si falla o falta correo, nunca revierte la reserva
+          let notificacionCorreo: SerializedEmailNotification | undefined;
+          try {
+            const emailOutcome = await reservationEmailService.sendCreationSummary(result.id);
+            notificacionCorreo = emailOutcome?.notification;
+          } catch (emailErr) {
+            request.log.warn(
+              { emailErr, reservaId: result.id },
+              'La reserva se registró, pero ocurrió un error inesperado al procesar la notificación por correo'
+            );
+          }
+
           return reply.status(201).send({
             id: result.id,
             codigo: result.codigo || undefined,
@@ -738,6 +779,8 @@ export function registerReservationsRoutes(
             huespedId: result.huespedId,
             huespedNombre: result.huesped.nombreCompleto,
             huespedContacto: result.huesped.telefono || result.huesped.email || undefined,
+            huespedEmail: result.huesped.email || undefined,
+            notificacionCorreo,
             ingreso: result.ingreso.toISOString().slice(0, 10),
             salida: result.salida.toISOString().slice(0, 10),
             noches: result.noches,
@@ -1385,6 +1428,63 @@ export function registerReservationsRoutes(
           }
           throw err;
         }
+      }
+    );
+
+    // 8. Reenviar manualmente el resumen de reserva al correo registrado del huésped
+    app.post<{ Params: { id: string } }>(
+      '/api/reservas/:id/reenviar-resumen',
+      { preHandler: requireAuth(['ADMIN', 'OPERADOR']) },
+      async (request, reply) => {
+        const { id } = request.params;
+        const actorDomainId = await resolveDomainActorFromDb(prisma, request, reply);
+        if (actorDomainId === null) return;
+        const actorLabel = request.user!.email;
+
+        const outcome = await reservationEmailService.resendSummary(
+          id,
+          actorLabel,
+          request.id
+        );
+
+        if (!outcome.ok) {
+          if (outcome.reason === 'NOT_FOUND') {
+            return reply.status(404).send({
+              error: {
+                code: 'RESERVATION_NOT_FOUND',
+                message: outcome.message,
+                requestId: request.id,
+              },
+            });
+          }
+
+          if (outcome.reason === 'NO_EMAIL') {
+            return reply.status(422).send({
+              error: {
+                code: 'GUEST_EMAIL_MISSING',
+                message: outcome.message,
+                notificacionCorreo: outcome.notification,
+                requestId: request.id,
+              },
+            });
+          }
+
+          return reply.status(502).send({
+            error: {
+              code: 'EMAIL_DELIVERY_FAILED',
+              message: outcome.message,
+              notificacionCorreo: outcome.notification,
+              requestId: request.id,
+            },
+          });
+        }
+
+        return {
+          data: {
+            message: 'Resumen de reserva enviado correctamente al correo del huésped.',
+            notificacionCorreo: outcome.notification,
+          },
+        };
       }
     );
   };

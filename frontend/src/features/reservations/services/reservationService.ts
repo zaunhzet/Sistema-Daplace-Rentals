@@ -4,8 +4,10 @@ import type {
   CreateContractDto,
   CreateReservationDto,
   PaginatedReservations,
+  ResendReservationEmailResult,
   Reservation,
   ReservationContract,
+  ReservationEmailNotification,
   ReservationFilterParams,
   ReservationValidationResult,
   UpdateReservationDatesDto,
@@ -131,6 +133,7 @@ export interface IReservationService {
   getConfirmationRequirements(
     reservaId: string
   ): Promise<ConfirmationRequirementsResult>;
+  resendReservationSummaryEmail(id: string): Promise<ResendReservationEmailResult>;
   reset(): void;
 }
 
@@ -158,6 +161,8 @@ class MockReservationService implements IReservationService {
   private reservations: Reservation[] = [];
   private contracts: Map<string, ReservationContract[]> = new Map();
   private mockPayments: Map<string, MockPaymentFixture[]> = new Map();
+  private emailNotifications: Map<string, ReservationEmailNotification> = new Map();
+  private nextEmailFailure: string | null = null;
   private idempotencySnapshots: Map<string, ContractIdempotencySnapshot> = new Map();
 
   constructor() {
@@ -168,10 +173,16 @@ class MockReservationService implements IReservationService {
     this.mockPayments.set(reservaId, payments);
   }
 
+  public setFailNextEmailSend(message: string | null): void {
+    this.nextEmailFailure = message;
+  }
+
   public reset(): void {
     this.reservations = JSON.parse(JSON.stringify(INITIAL_RESERVATIONS_MOCK));
     this.contracts.clear();
     this.mockPayments.clear();
+    this.emailNotifications.clear();
+    this.nextEmailFailure = null;
     this.idempotencySnapshots.clear();
     // Sembrar contrato histórico para res-03 (reserva DIRECTO COMPLETADA)
     this.contracts.set('res-03', [
@@ -368,6 +379,36 @@ class MockReservationService implements IReservationService {
     const newId = `res-${String(this.reservations.length + 1).padStart(2, '0')}`;
     const now = new Date().toISOString();
 
+    const guestEmail = guest.email?.trim() || undefined;
+    const isSimulatedFailure = this.nextEmailFailure !== null;
+    const simulatedFailureMsg = this.nextEmailFailure;
+    this.nextEmailFailure = null;
+
+    const notifStatus: ReservationEmailNotification['estado'] = !guestEmail
+      ? 'OMITIDO_SIN_CORREO'
+      : isSimulatedFailure
+      ? 'FALLIDO'
+      : 'ENVIADO';
+
+    const notification: ReservationEmailNotification = {
+      id: `notif-email-${Date.now()}`,
+      reservaId: newId,
+      tipo: 'RESUMEN_RESERVA',
+      origen: 'AUTOMATICO',
+      destinatario: guestEmail ?? null,
+      asunto: `Solicitud de reserva RSV-${String(this.reservations.length + 1).padStart(6, '0')} — ${propiedad.nombre} | Daplace`,
+      estado: notifStatus,
+      proveedor: guestEmail ? 'mock' : null,
+      proveedorMensajeId: notifStatus === 'ENVIADO' ? `mock-msg-${Date.now()}` : null,
+      errorMensaje: !guestEmail
+        ? 'El huésped no tiene correo electrónico registrado.'
+        : simulatedFailureMsg,
+      intentos: guestEmail ? 1 : 0,
+      enviadoEn: notifStatus === 'ENVIADO' ? now : null,
+      creadoEn: now,
+    };
+    this.emailNotifications.set(newId, notification);
+
     const newReservation: Reservation = {
       id: newId,
       propiedadId: propiedad.id,
@@ -375,6 +416,8 @@ class MockReservationService implements IReservationService {
       huespedId: guest.id,
       huespedNombre: guest.nombreCompleto,
       huespedContacto: guest.telefono || guest.email || undefined,
+      huespedEmail: guestEmail,
+      notificacionCorreo: notification,
       ingreso: dto.ingreso,
       salida: dto.salida,
       noches,
@@ -783,6 +826,96 @@ class MockReservationService implements IReservationService {
     this.reservations[index] = updated;
     return JSON.parse(JSON.stringify(updated));
   }
+
+  public async resendReservationSummaryEmail(id: string): Promise<ResendReservationEmailResult> {
+    const res = this.reservations.find((r) => r.id === id);
+    if (!res) {
+      throw new ApiError(`Reserva no encontrada con ID: ${id}`, 404, 'RESERVATION_NOT_FOUND');
+    }
+
+    const guest = await guestService.getGuestById(res.huespedId);
+    const guestEmail = guest?.email?.trim() || res.huespedEmail?.trim() || '';
+    const now = new Date().toISOString();
+    const code = res.codigo || res.id.slice(0, 8).toUpperCase();
+
+    if (!guestEmail) {
+      const omitted: ReservationEmailNotification = {
+        id: `notif-email-${Date.now()}`,
+        reservaId: res.id,
+        tipo: 'RESUMEN_RESERVA',
+        origen: 'MANUAL',
+        destinatario: null,
+        asunto: `${res.estado === 'CONFIRMADA' ? 'Reserva confirmada' : 'Solicitud de reserva'} ${code} — ${res.propiedadNombre} | Daplace`,
+        estado: 'OMITIDO_SIN_CORREO',
+        proveedor: null,
+        proveedorMensajeId: null,
+        errorMensaje: 'El huésped no tiene correo electrónico registrado.',
+        intentos: 0,
+        enviadoEn: null,
+        creadoEn: now,
+      };
+      this.emailNotifications.set(res.id, omitted);
+      res.notificacionCorreo = omitted;
+      throw new ApiError(
+        'El huésped no tiene un correo electrónico registrado. Actualiza su ficha para poder enviarle el resumen.',
+        422,
+        'GUEST_EMAIL_MISSING',
+        { notificacionCorreo: omitted }
+      );
+    }
+
+    if (this.nextEmailFailure !== null) {
+      const failureMsg = this.nextEmailFailure;
+      this.nextEmailFailure = null;
+      const failed: ReservationEmailNotification = {
+        id: `notif-email-${Date.now()}`,
+        reservaId: res.id,
+        tipo: 'RESUMEN_RESERVA',
+        origen: 'MANUAL',
+        destinatario: guestEmail,
+        asunto: `${res.estado === 'CONFIRMADA' ? 'Reserva confirmada' : 'Solicitud de reserva'} ${code} — ${res.propiedadNombre} | Daplace`,
+        estado: 'FALLIDO',
+        proveedor: 'mock',
+        proveedorMensajeId: null,
+        errorMensaje: failureMsg,
+        intentos: 1,
+        enviadoEn: null,
+        creadoEn: now,
+      };
+      this.emailNotifications.set(res.id, failed);
+      res.notificacionCorreo = failed;
+      throw new ApiError(
+        `No se pudo enviar el correo al huésped: ${failureMsg}`,
+        502,
+        'EMAIL_DELIVERY_FAILED',
+        { notificacionCorreo: failed }
+      );
+    }
+
+    const sent: ReservationEmailNotification = {
+      id: `notif-email-${Date.now()}`,
+      reservaId: res.id,
+      tipo: 'RESUMEN_RESERVA',
+      origen: 'MANUAL',
+      destinatario: guestEmail,
+      asunto: `${res.estado === 'CONFIRMADA' ? 'Reserva confirmada' : 'Solicitud de reserva'} ${code} — ${res.propiedadNombre} | Daplace`,
+      estado: 'ENVIADO',
+      proveedor: 'mock',
+      proveedorMensajeId: `mock-msg-${Date.now()}`,
+      errorMensaje: null,
+      intentos: 1,
+      enviadoEn: now,
+      creadoEn: now,
+    };
+    this.emailNotifications.set(res.id, sent);
+    res.huespedEmail = guestEmail;
+    res.notificacionCorreo = sent;
+
+    return {
+      message: 'Resumen de reserva enviado correctamente al correo del huésped.',
+      notificacionCorreo: JSON.parse(JSON.stringify(sent)),
+    };
+  }
 }
 
 export { MockReservationService };
@@ -964,6 +1097,17 @@ export class ApiReservationService implements IReservationService {
       method: 'POST',
       body: JSON.stringify({ motivo }),
     });
+  }
+
+  public async resendReservationSummaryEmail(id: string): Promise<ResendReservationEmailResult> {
+    const res = await apiClient<{ data: ResendReservationEmailResult }>(
+      `/api/reservas/${encodeURIComponent(id)}/reenviar-resumen`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }
+    );
+    return res.data;
   }
 
   public reset(): void {

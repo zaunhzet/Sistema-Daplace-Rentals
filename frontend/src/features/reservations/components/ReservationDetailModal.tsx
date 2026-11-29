@@ -8,8 +8,10 @@ import {
   FileText,
   History,
   Loader2,
+  Mail,
   Plus,
   RefreshCw,
+  Send,
   ShieldAlert,
   Wallet,
   X,
@@ -18,6 +20,7 @@ import type {
   ConfirmationRequirementsResult,
   Reservation,
   ReservationContract,
+  ReservationEmailNotification,
 } from '../types';
 import { reservationService } from '../services/reservationService';
 import { paymentService } from '../../payments/services/paymentService';
@@ -305,6 +308,14 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
   const [newContractUrl, setNewContractUrl] = useState('');
   const [contractError, setContractError] = useState<string | null>(null);
 
+  // Estado de notificación por correo al huésped
+  const [emailNotification, setEmailNotification] = useState<
+    ReservationEmailNotification | null | undefined
+  >(reservation?.notificacionCorreo);
+  const [isResendingEmail, setIsResendingEmail] = useState(false);
+  const [emailActionSuccess, setEmailActionSuccess] = useState<string | null>(null);
+  const [emailActionError, setEmailActionError] = useState<string | null>(null);
+
   // DR02-06: Clave idempotente por borrador de envío contractual
   const [contractIdempotencyKey, setContractIdempotencyKey] = useState<string>(() => crypto.randomUUID());
 
@@ -379,6 +390,9 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
       setIsCanceling(false);
       setIsRegisteringContract(false);
       setContractIdempotencyKey(crypto.randomUUID());
+      setEmailNotification(reservation.notificacionCorreo);
+      setEmailActionSuccess(null);
+      setEmailActionError(null);
 
       coordinatorRef.current?.startLoad(reservation.id, reservation.origen);
 
@@ -549,6 +563,69 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
       }
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleResendEmailClick = async () => {
+    if (!reservation) return;
+    try {
+      setIsResendingEmail(true);
+      setEmailActionError(null);
+      setEmailActionSuccess(null);
+      const result = await reservationService.resendReservationSummaryEmail(reservation.id);
+      setEmailNotification(result.notificacionCorreo);
+      setEmailActionSuccess(result.message);
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        const updatedNotif = (err.details as any)?.notificacionCorreo as
+          | ReservationEmailNotification
+          | undefined;
+        if (updatedNotif) {
+          setEmailNotification(updatedNotif);
+        }
+        setEmailActionError(err.message);
+      } else if (err instanceof Error) {
+        setEmailActionError(err.message);
+      } else {
+        setEmailActionError('No se pudo reenviar el resumen por correo.');
+      }
+    } finally {
+      setIsResendingEmail(false);
+    }
+  };
+
+  const renderEmailStatusBadge = (estado?: ReservationEmailNotification['estado']) => {
+    switch (estado) {
+      case 'ENVIADO':
+        return (
+          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+            Enviado
+          </span>
+        );
+      case 'FALLIDO':
+        return (
+          <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-800">
+            Fallido
+          </span>
+        );
+      case 'OMITIDO_SIN_CORREO':
+        return (
+          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+            Sin correo registrado
+          </span>
+        );
+      case 'PENDIENTE':
+        return (
+          <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-[11px] font-bold text-stone-700">
+            Pendiente
+          </span>
+        );
+      default:
+        return (
+          <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-600">
+            Sin registro de envío
+          </span>
+        );
     }
   };
 
@@ -1035,6 +1112,59 @@ export const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
                 {new Date(reservation.actualizadaEn).toLocaleString('es-PE')}
               </p>
             </div>
+          </div>
+
+          {/* Resumen por correo al huésped */}
+          <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Mail size={15} className="text-[#183b32]" aria-hidden="true" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-stone-700">
+                    Resumen por correo
+                  </span>
+                  {renderEmailStatusBadge(emailNotification?.estado)}
+                </div>
+                <p className="mt-1 text-xs text-stone-600">
+                  {emailNotification?.destinatario || reservation.huespedEmail
+                    ? `Destinatario: ${emailNotification?.destinatario || reservation.huespedEmail}`
+                    : 'El huésped no tiene correo electrónico registrado.'}
+                  {emailNotification?.enviadoEn &&
+                    ` · Último envío: ${new Date(emailNotification.enviadoEn).toLocaleString('es-PE')}`}
+                </p>
+                {emailNotification?.estado === 'FALLIDO' && emailNotification.errorMensaje && (
+                  <p className="mt-1 text-xs font-medium text-red-700">
+                    Detalle: {emailNotification.errorMensaje}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResendEmailClick}
+                disabled={isResendingEmail || isProcessing}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#183b32]/30 bg-white px-3.5 py-2 text-xs font-semibold text-[#183b32] hover:bg-[#183b32]/5 disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {isResendingEmail ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send size={14} aria-hidden="true" />
+                )}
+                <span>{isResendingEmail ? 'Enviando...' : 'Reenviar resumen por correo'}</span>
+              </button>
+            </div>
+
+            {emailActionSuccess && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
+                {emailActionSuccess}
+              </div>
+            )}
+
+            {emailActionError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+                {emailActionError}
+              </div>
+            )}
           </div>
 
           {reservation.notas && (
