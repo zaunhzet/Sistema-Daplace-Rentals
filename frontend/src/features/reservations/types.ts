@@ -2,6 +2,29 @@ export type EstadoReserva = 'SOLICITADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCEL
 
 export type OrigenReserva = 'WEB' | 'DIRECTO' | 'AIRBNB';
 
+export type EstadoEnvioCorreo = 'PENDIENTE' | 'ENVIADO' | 'FALLIDO' | 'OMITIDO_SIN_CORREO';
+
+export interface ReservationEmailNotification {
+  id: string;
+  reservaId: string;
+  tipo: 'RESUMEN_RESERVA';
+  origen: string;
+  destinatario: string | null;
+  asunto: string;
+  estado: EstadoEnvioCorreo;
+  proveedor: string | null;
+  proveedorMensajeId: string | null;
+  errorMensaje: string | null;
+  intentos: number;
+  enviadoEn: string | null;
+  creadoEn: string;
+}
+
+export interface ResendReservationEmailResult {
+  message: string;
+  notificacionCorreo: ReservationEmailNotification;
+}
+
 export interface Reservation {
   id: string;
   codigo?: string;
@@ -10,6 +33,8 @@ export interface Reservation {
   huespedId: string;
   huespedNombre: string;
   huespedContacto?: string;
+  huespedEmail?: string;
+  notificacionCorreo?: ReservationEmailNotification | null;
   ingreso: string; // 'YYYY-MM-DD'
   salida: string;  // 'YYYY-MM-DD'
   noches: number;
