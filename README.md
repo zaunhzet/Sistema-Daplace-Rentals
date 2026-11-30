@@ -117,7 +117,7 @@ npm run verify
 
 # O de forma independiente:
 npm run typecheck       # Verificación estricta de tipos en frontend y backend
-npm test                # Ejecuta 234 tests backend (PostgreSQL) y 140 tests frontend
+npm test                # Ejecuta las suites backend y frontend vigentes
 npm run build           # Compilación de paquetes de producción
 ```
 
@@ -150,3 +150,24 @@ Para consultar los informes de arquitectura, matrices de requisitos y planes de 
 * [**Estado Consolidado del Proyecto**](docs/ESTADO-PROYECTO-2026-10-30.md): Auditoría completa del estado de implementación al 30 de octubre de 2026.
 * [**Informe Histórico de Integración André–Diego**](docs/INTEGRACION-ANDRE-DIEGO-2026-10-30.md): Detalle técnico del merge de autenticación y transacciones.
 * [**Plan de Continuidad MVP**](docs/PLAN-CONTINUIDAD-MVP.md): Roadmap operativo priorizado (P0, P1, P2) rumbo a la demo del 2 de noviembre.
+
+
+## 8. Flujo de ramas y despliegue beta
+
+- `main`: versiones consolidadas y etiquetadas; actualizar por fast-forward tras validar el impacto en Vercel.
+- `develop`: integración diaria mediante PR desde `feat/*` y `fix/*`, conservando los commits originales.
+- `feat/vercel-deployment-readiness`: rama de despliegue Preview existente; promover cambios revisados sin renombrarla ni alterar sus variables.
+- `codex/fix-login-integration`: conservación temporal hasta revisar sus cambios exclusivos.
+
+Demo: https://daplace-demo.vercel.app. Verificar `/health` y `/health/ready` antes de aprobar una versión. No ejecutar seeds, resets ni pruebas de escritura sobre la base remota.
+
+### Integraciones remotas
+
+- Supabase PostgreSQL y Storage privado `property-images`; credenciales exclusivamente del servidor.
+- Gmail SMTP: `EMAIL_PROVIDER`, `GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`, `EMAIL_FROM`, `EMAIL_TEST_RECIPIENT`. Mantener el destinatario de pruebas en Preview y no enviar correos sin autorización.
+- Consultar [despliegue Vercel](docs/VERCEL-DEPLOYMENT-READINESS.md) y [notificaciones por correo](docs/EMAIL-NOTIFICATIONS-SETUP.md).
+- Migración de correo aplicada en Supabase de pruebas; reconciliar el historial Prisma mediante `prisma migrate resolve --applied 20261129170000_add_email_notifications` antes de ejecutar migraciones posteriores, previa comprobación del esquema.
+
+### Preparación de v1.0.0-beta
+
+Base consolidada: `eedced5` (PR #14 y #19). Beta para validación, no certificación de producción. Pendientes: revisión de login exclusiva, verificación remota y regresión, sincronización de historial Prisma. No incluir secretos ni modificar planes o credenciales durante la publicación.
