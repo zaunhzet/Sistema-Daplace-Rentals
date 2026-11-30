@@ -31,6 +31,7 @@ import { authRoutes } from '../modules/auth/auth.routes.js';
 import { AuthError } from '../modules/auth/auth.service.js';
 import type { AccessTokenPayload, IAuthRepository } from '../modules/auth/auth.types.js';
 import type { IPropertyImageStorage } from '../shared/propertyImageStorage.js';
+import type { EmailService } from '../shared/email/emailService.js';
 
 type ReadinessCheck = () => Promise<void>;
 
@@ -42,6 +43,7 @@ export interface BuildAppOptions {
   expirationClock?: ExpirationClock;
   authRepository?: IAuthRepository;
   propertyImageStorage?: IPropertyImageStorage;
+  emailService?: EmailService;
   jwtSecret?: string;
   allowedOrigins?: string[];
   secureCookies?: boolean;
@@ -377,7 +379,15 @@ export function buildApp(
 
     app.register(registerPropertiesRoutes(prisma, options.propertyImageStorage));
     app.register(registerGuestsRoutes(prisma));
-    app.register(registerReservationsRoutes(prisma, politicaProvider, expirationPolicyProvider, expirationClock));
+    app.register(
+      registerReservationsRoutes(
+        prisma,
+        politicaProvider,
+        expirationPolicyProvider,
+        expirationClock,
+        options.emailService
+      )
+    );
     app.register(registerCalendarRoutes(prisma));
     app.register(registerPaymentsRoutes(prisma));
     app.register(registerGuaranteesRoutes(prisma));
