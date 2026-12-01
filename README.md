@@ -1,6 +1,6 @@
 # Daplace Rentals — Sistema Web Transaccional
 
-**Estado al 30 de noviembre de 2026:** beta en validación remota. La implementación consolidada está en [`develop`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/tree/develop) y el piloto en [`feat/vercel-deployment-readiness`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/tree/feat/vercel-deployment-readiness). `main` aún conserva el código inicial; este README describe la versión integrada, no el código de esa rama.
+**Estado al 30 de noviembre de 2026:** beta en validación remota. La implementación consolidada está en [`develop`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/tree/develop) y el piloto en [`feat/vercel-deployment-readiness`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/tree/feat/vercel-deployment-readiness). `main` contiene la versión consolidada desde el PR #20; Production requiere validación independiente.
 
 **Demo:** https://daplace-demo.vercel.app (acceso sujeto a protección de Vercel).
 
@@ -52,7 +52,7 @@ daplace-rentals/
 ### Paso 1: Clonar la versión integrada y configurar el entorno
 
 ```sh
-git clone --branch develop https://github.com/zaunhzet/Sistema-Daplace-Rentals.git
+git clone https://github.com/zaunhzet/Sistema-Daplace-Rentals.git
 cd Sistema-Daplace-Rentals
 ```
 
@@ -163,7 +163,7 @@ Para consultar los informes de arquitectura, matrices de requisitos y planes de 
 
 ## 8. Flujo de ramas y despliegue beta
 
-- `main`: versiones consolidadas y etiquetadas; actualizar por fast-forward tras validar el impacto en Vercel.
+- `main`: versiones consolidadas y etiquetadas; integrar mediante PR revisado tras validar el impacto en Vercel.
 - `develop`: integración diaria mediante PR desde `feat/*` y `fix/*`, conservando los commits originales.
 - `feat/vercel-deployment-readiness`: rama de despliegue Preview existente; promover cambios revisados sin renombrarla ni alterar sus variables.
 - `codex/fix-login-integration`: conservación temporal hasta revisar sus cambios exclusivos.
