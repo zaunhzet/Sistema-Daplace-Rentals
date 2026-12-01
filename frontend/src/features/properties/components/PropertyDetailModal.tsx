@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { Image as ImageIcon, ShieldCheck } from 'lucide-react';
 import type { Property, Propietario } from '../types';
+import { TechnicalIdBadge } from '../../../shared/components/TechnicalIdBadge';
+import { getPropertyColor } from '../../../shared/utils/propertyColor';
 
 interface PropertyDetailModalProps {
   property: Property | null;
@@ -8,6 +11,7 @@ interface PropertyDetailModalProps {
   onClose: () => void;
   onEdit: (property: Property) => void;
   onToggleActive: (id: string, newActive: boolean) => Promise<void>;
+  canManage?: boolean;
 }
 
 export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
@@ -17,8 +21,17 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   onClose,
   onEdit,
   onToggleActive,
+  canManage = true,
 }) => {
+  const [imageLoadError, setImageLoadError] = useState(false);
+
+  useEffect(() => {
+    setImageLoadError(false);
+  }, [property?.id, property?.imagenPortadaUrl]);
+
   if (!isOpen || !property) return null;
+
+  const propertyColor = getPropertyColor(property);
 
   const getStatusBadge = (estado: string) => {
     switch (estado) {
@@ -49,17 +62,19 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
       <div
-        className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-xl sm:p-8 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-2xl rounded-3xl border-t-4 bg-white p-6 shadow-xl sm:p-8 max-h-[90vh] overflow-y-auto"
+        style={{ borderTopColor: propertyColor }}
         role="dialog"
         aria-labelledby="detail-title"
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-stone-200 pb-4">
+        <div
+          className="flex items-start justify-between gap-3 rounded-2xl border border-l-[10px] border-stone-200 p-4"
+          style={{ borderLeftColor: propertyColor, backgroundColor: `${propertyColor}26` }}
+        >
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-xs font-bold text-stone-700">
-                {property.id}
-              </span>
+              <TechnicalIdBadge id={property.id} code={property.codigo} />
               <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${property.activa ? 'text-emerald-700' : 'text-stone-400'}`}>
                 <span className={`size-2 rounded-full ${property.activa ? 'bg-emerald-500' : 'bg-stone-300'}`} />
                 {property.activa ? 'Activa' : 'Desactivada'}
@@ -68,7 +83,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
             <h2 id="detail-title" className="mt-2 text-2xl font-bold tracking-tight text-stone-900">
               {property.nombre}
             </h2>
-            <p className="text-sm text-stone-500 mt-0.5">{property.direccion}</p>
+            <p className="text-sm text-stone-600 mt-0.5">{property.direccion}</p>
           </div>
           <button
             type="button"
@@ -82,6 +97,23 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
 
         {/* Content Body */}
         <div className="mt-6 space-y-6">
+          {/* Cover Photo */}
+          <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-stone-100 h-48 sm:h-56 w-full flex items-center justify-center">
+            {property.imagenPortadaUrl && !imageLoadError ? (
+              <img
+                src={property.imagenPortadaUrl}
+                alt={`Foto de portada de ${property.nombre}`}
+                className="h-full w-full object-cover"
+                onError={() => setImageLoadError(true)}
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-1.5 text-stone-400">
+                <ImageIcon size={28} aria-hidden="true" />
+                <span className="text-xs font-medium">Sin foto de portada</span>
+              </div>
+            )}
+          </div>
+
           {/* Status & publication summary */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-stone-200 bg-stone-50/50 p-4">
@@ -99,12 +131,18 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           {/* Propietario Info */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-3">
-              Propietario Asociado (Vínculo RF01 / HU-18)
+              Propietario Asociado
             </h3>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-stone-900">{property.propietarioNombre}</p>
-                <p className="text-xs text-stone-500 font-mono mt-0.5">ID: {property.propietarioId}</p>
+                <div className="mt-1">
+                  <TechnicalIdBadge
+                    id={property.propietarioId}
+                    code={property.propietarioCodigo || propietario?.codigo}
+                    badgeClassName="bg-stone-100 text-stone-800 border border-stone-200"
+                  />
+                </div>
               </div>
               {propietario && (
                 <div className="text-xs text-stone-600 sm:text-right">
@@ -116,7 +154,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           </div>
 
           {/* Commercial / Operating details */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Capacidad</p>
               <p className="mt-1 text-lg font-bold text-stone-800">
@@ -127,6 +165,12 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
               <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Precio Base Noche</p>
               <p className="mt-1 text-lg font-bold text-stone-800">
                 {property.moneda === 'USD' ? '$' : 'S/'} {property.precioBaseNoche ?? '—'}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-stone-200 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Tarifa Limpieza</p>
+              <p className="mt-1 text-lg font-bold text-stone-800">
+                {property.moneda === 'USD' ? '$' : 'S/'} {property.precioLimpieza ?? 0}
               </p>
             </div>
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
@@ -144,30 +188,35 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           {/* Governance Invariant Note */}
           <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs text-emerald-950">
             <p className="font-semibold text-emerald-900 flex items-center gap-1.5 mb-1">
-              <span>🛡️</span> Regla de Inmunidad y Trazabilidad (Gobernanza)
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>Conservación de historial</span>
             </p>
             <p className="leading-5 text-emerald-900/90">
-              Las propiedades no se eliminan físicamente para proteger el histórico transaccional de reservas, pagos y
-              garantías asociadas. Si el inmueble deja de estar en operación comercial, utilice la desactivación lógica.
+              Las propiedades no se eliminan físicamente para proteger el historial de reservas, pagos y
+              garantías asociadas. Si el inmueble deja de operar, utiliza la desactivación.
             </p>
           </div>
         </div>
 
         {/* Footer Actions */}
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-stone-200 pt-5">
-          <button
-            type="button"
-            onClick={async () => {
-              await onToggleActive(property.id, !property.activa);
-            }}
-            className={`w-full sm:w-auto rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
-              property.activa
-                ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                : 'border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-            }`}
-          >
-            {property.activa ? 'Desactivar Propiedad' : 'Reactivar Propiedad'}
-          </button>
+          {canManage ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await onToggleActive(property.id, !property.activa);
+              }}
+              className={`w-full sm:w-auto rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                property.activa
+                  ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                  : 'border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+              }`}
+            >
+              {property.activa ? 'Desactivar Propiedad' : 'Reactivar Propiedad'}
+            </button>
+          ) : (
+            <div />
+          )}
 
           <div className="flex w-full sm:w-auto items-center justify-end gap-3">
             <button
@@ -177,16 +226,18 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
             >
               Cerrar
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onEdit(property);
-              }}
-              className="rounded-xl bg-[#183b32] px-5 py-2 text-sm font-semibold text-white hover:bg-[#122e27] cursor-pointer"
-            >
-              Editar Datos
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(property);
+                }}
+                className="rounded-xl bg-[#183b32] px-5 py-2 text-sm font-semibold text-white hover:bg-[#122e27] cursor-pointer"
+              >
+                Editar Datos
+              </button>
+            )}
           </div>
         </div>
       </div>

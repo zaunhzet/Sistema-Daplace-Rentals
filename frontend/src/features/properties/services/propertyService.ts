@@ -1,12 +1,20 @@
 import type {
   CreatePropertyDto,
+  CreatePropietarioDto,
   Property,
+  PropertyCoverImageUploadInput,
   PropertyFilterParams,
   PropertyValidationResult,
   Propietario,
   UpdatePropertyDto,
 } from '../types';
+import {
+  MAX_COVER_IMAGE_BYTES,
+  normalizeCoverImageMime,
+} from '../utils/imageCompression';
 import { INITIAL_PROPERTIES_MOCK, INITIAL_PROPIETARIOS_MOCK } from './mockProperties';
+import { apiClient, ApiError } from '../../../shared/api/client';
+import { isMockMode } from '../../../shared/api/config';
 
 export function validateProperty(
   dto: Partial<CreatePropertyDto>
@@ -25,12 +33,20 @@ export function validateProperty(
     errors.direccion = 'La dirección operativa es obligatoria (mínimo 5 caracteres).';
   }
 
+  if (dto.colorHex !== undefined && !/^#[0-9a-f]{6}$/i.test(dto.colorHex)) {
+    errors.colorHex = 'El color debe tener el formato #RRGGBB.';
+  }
+
   if (dto.capacidadHuespedes !== undefined && dto.capacidadHuespedes <= 0) {
     errors.capacidadHuespedes = 'La capacidad de huéspedes debe ser mayor a 0.';
   }
 
   if (dto.precioBaseNoche !== undefined && dto.precioBaseNoche <= 0) {
     errors.precioBaseNoche = 'El precio base por noche debe ser mayor a 0.';
+  }
+
+  if (dto.precioLimpieza !== undefined && dto.precioLimpieza < 0) {
+    errors.precioLimpieza = 'El precio de limpieza debe ser mayor o igual a 0.';
   }
 
   return {
@@ -45,7 +61,10 @@ export interface IPropertyService {
   createProperty(dto: CreatePropertyDto): Promise<Property>;
   updateProperty(id: string, dto: UpdatePropertyDto): Promise<Property>;
   togglePropertyActive(id: string, activa: boolean): Promise<Property>;
+  uploadPropertyCoverImage(id: string, input: PropertyCoverImageUploadInput): Promise<Property>;
+  removePropertyCoverImage(id: string): Promise<Property>;
   getPropietarios(): Promise<Propietario[]>;
+  createPropietario(dto: CreatePropietarioDto): Promise<Propietario>;
   reset(): void;
 }
 
@@ -67,6 +86,31 @@ class MockPropertyService implements IPropertyService {
     return [...this.propietarios];
   }
 
+  public async createPropietario(dto: CreatePropietarioDto): Promise<Propietario> {
+    if (!dto.nombre || dto.nombre.trim().length < 3) {
+      throw new Error('El nombre del propietario es obligatorio (mínimo 3 caracteres).');
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!dto.email || !emailRegex.test(dto.email.trim())) {
+      throw new Error('Debe ingresar un correo electrónico válido para el propietario.');
+    }
+    const cleanEmail = dto.email.trim().toLowerCase();
+    if (this.propietarios.some((p) => p.email.toLowerCase() === cleanEmail)) {
+      throw new Error(`Ya existe un propietario registrado con el correo "${cleanEmail}".`);
+    }
+
+    const nextOwnerNum = this.propietarios.length + 1;
+    const nuevo: Propietario = {
+      id: `usr-mock-${Date.now()}`,
+      codigo: `PRO-${String(nextOwnerNum).padStart(6, '0')}`,
+      nombre: dto.nombre.trim(),
+      email: cleanEmail,
+      telefono: dto.telefono?.trim() || undefined,
+    };
+    this.propietarios.push(nuevo);
+    return nuevo;
+  }
+
   public async getProperties(filters?: PropertyFilterParams): Promise<Property[]> {
     let result = [...this.properties];
 
@@ -81,6 +125,8 @@ class MockPropertyService implements IPropertyService {
           p.nombre.toLowerCase().includes(q) ||
           p.direccion.toLowerCase().includes(q) ||
           p.propietarioNombre.toLowerCase().includes(q) ||
+          (p.codigo && p.codigo.toLowerCase().includes(q)) ||
+          (p.propietarioCodigo && p.propietarioCodigo.toLowerCase().includes(q)) ||
           p.id.toLowerCase().includes(q)
       );
     }
@@ -117,13 +163,17 @@ class MockPropertyService implements IPropertyService {
       throw new Error(`El propietario con ID ${dto.propietarioId} no existe.`);
     }
 
-    const newId = `prop-${String(this.properties.length + 1).padStart(2, '0')}`;
+    const nextPropNum = this.properties.length + 1;
+    const newId = `prop-${String(nextPropNum).padStart(2, '0')}`;
     const now = new Date().toISOString();
 
     const newProperty: Property = {
       id: newId,
+      codigo: `PRP-${String(nextPropNum).padStart(6, '0')}`,
       nombre: dto.nombre.trim(),
+      colorHex: dto.colorHex,
       propietarioId: propietario.id,
+      propietarioCodigo: propietario.codigo,
       propietarioNombre: propietario.nombre,
       direccion: dto.direccion.trim(),
       estadoOperativo: dto.estadoOperativo || 'OPERATIVA',
@@ -168,6 +218,7 @@ class MockPropertyService implements IPropertyService {
     const updated: Property = {
       ...current,
       nombre: dto.nombre !== undefined ? dto.nombre.trim() : current.nombre,
+      colorHex: dto.colorHex ?? current.colorHex,
       propietarioId: dto.propietarioId ?? current.propietarioId,
       propietarioNombre,
       direccion: dto.direccion !== undefined ? dto.direccion.trim() : current.direccion,
@@ -206,6 +257,159 @@ class MockPropertyService implements IPropertyService {
     this.properties[index] = updated;
     return { ...updated };
   }
+
+  public async uploadPropertyCoverImage(
+    id: string,
+    input: PropertyCoverImageUploadInput
+  ): Promise<Property> {
+    const index = this.properties.findIndex((p) => p.id === id);
+    if (index === -1) {
+      throw new Error(`Propiedad no encontrada con ID: ${id}`);
+    }
+
+    const mime = normalizeCoverImageMime(input.mimeType, input.fileName);
+    if (mime !== 'image/jpeg' && mime !== 'image/png' && mime !== 'image/webp') {
+      throw new Error('Formato de imagen no permitido. Solo se admiten archivos JPG, PNG o WebP.');
+    }
+
+    const cleanBase64 = (input.dataBase64 || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+    if (!cleanBase64) {
+      throw new Error('El contenido de la imagen es obligatorio.');
+    }
+
+    const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
+    if (estimatedBytes > MAX_COVER_IMAGE_BYTES) {
+      throw new Error('La imagen supera el límite máximo permitido de 2 MB.');
+    }
+
+    const ext = mime === 'image/webp' ? 'webp' : mime === 'image/png' ? 'png' : 'jpg';
+    const current = this.properties[index];
+    const objectPath = `properties/${id}/mock-${Date.now()}.${ext}`;
+    const previewUrl = input.previewUrl || `data:${mime};base64,${cleanBase64}`;
+
+    const updated: Property = {
+      ...current,
+      imagenPortadaPath: objectPath,
+      imagenPortadaUrl: previewUrl,
+      actualizadoEn: new Date().toISOString(),
+    };
+
+    this.properties[index] = updated;
+    return { ...updated };
+  }
+
+  public async removePropertyCoverImage(id: string): Promise<Property> {
+    const index = this.properties.findIndex((p) => p.id === id);
+    if (index === -1) {
+      throw new Error(`Propiedad no encontrada con ID: ${id}`);
+    }
+
+    const current = this.properties[index];
+    const updated: Property = {
+      ...current,
+      imagenPortadaPath: null,
+      imagenPortadaUrl: null,
+      actualizadoEn: new Date().toISOString(),
+    };
+
+    this.properties[index] = updated;
+    return { ...updated };
+  }
 }
 
-export const propertyService: IPropertyService = new MockPropertyService();
+export { MockPropertyService };
+
+export class ApiPropertyService implements IPropertyService {
+  public async getProperties(filters?: PropertyFilterParams): Promise<Property[]> {
+    const params = new URLSearchParams();
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.estadoOperativo && filters.estadoOperativo !== 'TODOS') {
+      params.set('estadoOperativo', filters.estadoOperativo);
+    }
+    if (filters?.estadoPublicacion && filters.estadoPublicacion !== 'TODOS') {
+      params.set('estadoPublicacion', filters.estadoPublicacion);
+    }
+    if (filters?.soloActivas) {
+      params.set('soloActivas', 'true');
+    }
+    const qs = params.toString();
+    return apiClient<Property[]>(`/api/propiedades${qs ? `?${qs}` : ''}`);
+  }
+
+  public async getPropertyById(id: string): Promise<Property | null> {
+    try {
+      return await apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.statusCode === 404) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  public async createProperty(dto: CreatePropertyDto): Promise<Property> {
+    const validation = validateProperty(dto);
+    if (!validation.isValid) {
+      const errorMsg = Object.values(validation.errors).join(' ');
+      throw new Error(`Error de validación: ${errorMsg}`);
+    }
+
+    return apiClient<Property>('/api/propiedades', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  }
+
+  public async updateProperty(id: string, dto: UpdatePropertyDto): Promise<Property> {
+    return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    });
+  }
+
+  public async togglePropertyActive(id: string, activa: boolean): Promise<Property> {
+    return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}/activa`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activa }),
+    });
+  }
+
+  public async uploadPropertyCoverImage(
+    id: string,
+    input: PropertyCoverImageUploadInput
+  ): Promise<Property> {
+    return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}/imagen-portada`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        fileName: input.fileName,
+        mimeType: input.mimeType,
+        dataBase64: input.dataBase64,
+      }),
+    });
+  }
+
+  public async removePropertyCoverImage(id: string): Promise<Property> {
+    return apiClient<Property>(`/api/propiedades/${encodeURIComponent(id)}/imagen-portada`, {
+      method: 'DELETE',
+    });
+  }
+
+  public async getPropietarios(): Promise<Propietario[]> {
+    return apiClient<Propietario[]>('/api/propietarios');
+  }
+
+  public async createPropietario(dto: CreatePropietarioDto): Promise<Propietario> {
+    return apiClient<Propietario>('/api/propietarios', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  }
+
+  public reset(): void {
+    // En modo API, el reset del cliente no altera la base de datos sin autorización
+  }
+}
+
+export const propertyService: IPropertyService = isMockMode()
+  ? new MockPropertyService()
+  : new ApiPropertyService();

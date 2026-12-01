@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { AlertCircle, CheckCircle, Plus } from 'lucide-react';
 import type {
   CreatePropertyDto,
   Property,
+  PropertyCoverImageDraft,
   PropertyFilterParams,
   Propietario,
 } from '../types';
@@ -10,8 +12,15 @@ import { PropertyFilters } from '../components/PropertyFilters';
 import { PropertyList } from '../components/PropertyList';
 import { PropertyFormModal } from '../components/PropertyFormModal';
 import { PropertyDetailModal } from '../components/PropertyDetailModal';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../../shared/auth/permissions';
 
 export const PropertiesPage: React.FC = () => {
+  const { session } = useAuth();
+  const userRole = session.user?.rol;
+  const canManageProperties = hasPermission(userRole, 'manage:properties');
+  const canManageOwners = hasPermission(userRole, 'manage:owners');
+
   const [properties, setProperties] = useState<Property[]>([]);
   const [propietarios, setPropietarios] = useState<Propietario[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -49,9 +58,14 @@ export const PropertiesPage: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
+      // Desacoplamiento crítico: PROPIETARIO no consulta /api/propietarios (evita 403)
+      const fetchOwnersPromise = canManageOwners
+        ? propertyService.getPropietarios().catch(() => [] as Propietario[])
+        : Promise.resolve([] as Propietario[]);
+
       const [propsData, propsPropietarios] = await Promise.all([
         propertyService.getProperties(filters),
-        propertyService.getPropietarios(),
+        fetchOwnersPromise,
       ]);
       setProperties(propsData);
       setPropietarios(propsPropietarios);
@@ -64,22 +78,65 @@ export const PropertiesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, canManageOwners]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Handle Form Submit (Create or Edit)
-  const handleFormSubmit = async (dto: CreatePropertyDto, propertyId?: string) => {
-    if (propertyId) {
-      await propertyService.updateProperty(propertyId, dto);
-      showSuccess(`Propiedad "${dto.nombre}" actualizada con éxito.`);
-    } else {
-      const created = await propertyService.createProperty(dto);
-      showSuccess(`Propiedad "${created.nombre}" registrada correctamente con código ${created.id}.`);
+  // Handle Form Submit (Create or Edit + Cover Image)
+  const handleFormSubmit = async (
+    dto: CreatePropertyDto,
+    propertyId?: string,
+    coverImageDraft?: PropertyCoverImageDraft
+  ) => {
+    if (!canManageProperties) {
+      showError('No dispone de permisos para registrar o modificar propiedades.');
+      return;
     }
+
+    const saved = propertyId
+      ? await propertyService.updateProperty(propertyId, dto)
+      : await propertyService.createProperty(dto);
+
+    let imageError: string | null = null;
+    if (coverImageDraft?.action === 'upload') {
+      try {
+        await propertyService.uploadPropertyCoverImage(saved.id, coverImageDraft.payload);
+      } catch (err: unknown) {
+        imageError =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo actualizar la foto de portada.';
+      }
+    } else if (coverImageDraft?.action === 'remove') {
+      try {
+        await propertyService.removePropertyCoverImage(saved.id);
+      } catch (err: unknown) {
+        imageError =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo eliminar la foto de portada.';
+      }
+    }
+
     await loadData();
+
+    if (imageError) {
+      setSuccessMessage(null);
+      showError(
+        propertyId
+          ? `Se guardaron los datos de "${saved.nombre}", pero falló la actualización de la foto de portada (se conserva la imagen anterior): ${imageError}`
+          : `La propiedad "${saved.nombre}" se registró, pero no se pudo subir la foto de portada: ${imageError}`
+      );
+      return;
+    }
+
+    if (propertyId) {
+      showSuccess(`Propiedad "${saved.nombre}" actualizada con éxito.`);
+    } else {
+      showSuccess(`Propiedad "${saved.nombre}" registrada correctamente con código ${saved.id}.`);
+    }
   };
 
   // Handle Toggle Active
@@ -111,42 +168,37 @@ export const PropertiesPage: React.FC = () => {
   const inactivasCount = properties.filter((p) => !p.activa || p.estadoOperativo === 'INACTIVA').length;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+    <div className="w-full space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
-            <span>Operaciones</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-[#183b32]">Módulo HU-18 & RF01</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Gestión de Propiedades
           </h1>
-          <p className="mt-1 text-sm text-stone-500">
-            Catálogo y control operativo de inmuebles con vinculación de propietarios y gobernanza de datos.
-          </p>
         </div>
 
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setPropertyToEdit(null);
-              setIsFormOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#183b32] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#122e27] cursor-pointer"
-          >
-            <span>+</span> Registrar Propiedad
-          </button>
-        </div>
+        {canManageProperties && (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                setPropertyToEdit(null);
+                setIsFormOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#183b32] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-2xs hover:bg-[#122e27] transition-colors cursor-pointer"
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Registrar Propiedad</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Notifications */}
       {successMessage && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900 flex items-center justify-between">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-emerald-900 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span>✓</span>
+            <CheckCircle size={16} className="shrink-0 text-emerald-700" aria-hidden="true" />
             <span>{successMessage}</span>
           </div>
           <button
@@ -160,9 +212,9 @@ export const PropertiesPage: React.FC = () => {
       )}
 
       {errorMessage && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-900 flex items-center justify-between">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-red-900 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span>⚠️</span>
+            <AlertCircle size={16} className="shrink-0 text-red-700" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
           <button
@@ -176,22 +228,22 @@ export const PropertiesPage: React.FC = () => {
       )}
 
       {/* Metrics Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Total en Vista</p>
-          <p className="mt-1 text-2xl font-bold text-stone-900">{totalCount}</p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-stone-200/90 bg-white p-3 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Total en Vista</p>
+          <p className="mt-0.5 text-xl font-bold text-stone-900">{totalCount}</p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Operativas</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-800">{operativasCount}</p>
+        <div className="rounded-xl border border-stone-200/90 bg-white p-3 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Operativas</p>
+          <p className="mt-0.5 text-xl font-bold text-emerald-800">{operativasCount}</p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-sky-700">Publicadas</p>
-          <p className="mt-1 text-2xl font-bold text-sky-800">{publicadasCount}</p>
+        <div className="rounded-xl border border-stone-200/90 bg-white p-3 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-700">Publicadas</p>
+          <p className="mt-0.5 text-xl font-bold text-sky-800">{publicadasCount}</p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">Inactivas / Pausadas</p>
-          <p className="mt-1 text-2xl font-bold text-stone-600">{inactivasCount}</p>
+        <div className="rounded-xl border border-stone-200/90 bg-white p-3 shadow-2xs">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Inactivas / Pausadas</p>
+          <p className="mt-0.5 text-xl font-bold text-stone-700">{inactivasCount}</p>
         </div>
       </div>
 
@@ -217,16 +269,19 @@ export const PropertiesPage: React.FC = () => {
       ) : (
         <PropertyList
           properties={properties}
+          canManage={canManageProperties}
           onViewDetail={(property) => {
             setSelectedProperty(property);
             setIsDetailOpen(true);
           }}
           onEdit={(property) => {
+            if (!canManageProperties) return;
             setPropertyToEdit(property);
             setIsFormOpen(true);
           }}
           onToggleActive={handleToggleActive}
           onCreateNew={() => {
+            if (!canManageProperties) return;
             setPropertyToEdit(null);
             setIsFormOpen(true);
           }}
@@ -234,19 +289,32 @@ export const PropertiesPage: React.FC = () => {
       )}
 
       {/* Modals */}
-      <PropertyFormModal
-        isOpen={isFormOpen}
-        propertyToEdit={propertyToEdit}
-        propietarios={propietarios}
-        onClose={() => {
-          setIsFormOpen(false);
-          setPropertyToEdit(null);
-        }}
-        onSubmit={handleFormSubmit}
-      />
+      {canManageProperties && (
+        <PropertyFormModal
+          isOpen={isFormOpen}
+          propertyToEdit={propertyToEdit}
+          propietarios={propietarios}
+          onClose={() => {
+            setIsFormOpen(false);
+            setPropertyToEdit(null);
+          }}
+          onSubmit={handleFormSubmit}
+          onOwnerCreated={async (newOwner) => {
+            // Recargar catálogo de propietarios y seleccionar el nuevo
+            try {
+              const updatedOwners = await propertyService.getPropietarios();
+              setPropietarios(updatedOwners);
+              showSuccess(`Propietario "${newOwner.nombre}" registrado exitosamente.`);
+            } catch {
+              setPropietarios((prev) => [...prev, newOwner]);
+            }
+          }}
+        />
+      )}
 
       <PropertyDetailModal
         property={selectedProperty}
+        canManage={canManageProperties}
         propietario={
           selectedProperty
             ? propietarios.find((p) => p.id === selectedProperty.propietarioId)
@@ -258,6 +326,7 @@ export const PropertiesPage: React.FC = () => {
           setSelectedProperty(null);
         }}
         onEdit={(prop) => {
+          if (!canManageProperties) return;
           setPropertyToEdit(prop);
           setIsFormOpen(true);
         }}

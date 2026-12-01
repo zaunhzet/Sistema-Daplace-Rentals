@@ -8,6 +8,13 @@ export type EstadoPublicacion = 'PUBLICADA' | 'BORRADOR' | 'PAUSADA';
 
 export interface Propietario {
   id: string;
+  codigo?: string;
+  nombre: string;
+  email: string;
+  telefono?: string;
+}
+
+export interface CreatePropietarioDto {
   nombre: string;
   email: string;
   telefono?: string;
@@ -15,8 +22,11 @@ export interface Propietario {
 
 export interface Property {
   id: string;
+  codigo?: string;
+  colorHex?: string | null;
   nombre: string;
   propietarioId: string;
+  propietarioCodigo?: string;
   propietarioNombre: string;
   estadoOperativo: EstadoOperativo;
   estadoPublicacion: EstadoPublicacion;
@@ -24,24 +34,47 @@ export interface Property {
   activa: boolean;
   capacidadHuespedes?: number;
   precioBaseNoche?: number;
+  precioLimpieza?: number;
   moneda: string;
+  imagenPortadaPath?: string | null;
+  imagenPortadaUrl?: string | null;
   creadoEn: string;
   actualizadoEn: string;
 }
 
+export interface PropertyCoverImageUploadInput {
+  fileName: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  dataBase64: string;
+  previewUrl?: string;
+}
+
+export type PropertyCoverImageDraft =
+  | { action: 'keep' }
+  | {
+      action: 'upload';
+      payload: PropertyCoverImageUploadInput;
+      originalBytes: number;
+      compressedBytes: number;
+    }
+  | { action: 'remove' };
+
 export interface CreatePropertyDto {
   nombre: string;
+  colorHex?: string;
   propietarioId: string;
   direccion: string;
   estadoOperativo?: EstadoOperativo;
   estadoPublicacion?: EstadoPublicacion;
   capacidadHuespedes?: number;
   precioBaseNoche?: number;
+  precioLimpieza?: number;
   moneda?: string;
 }
 
 export interface UpdatePropertyDto {
   nombre?: string;
+  colorHex?: string;
   propietarioId?: string;
   direccion?: string;
   estadoOperativo?: EstadoOperativo;
@@ -49,6 +82,7 @@ export interface UpdatePropertyDto {
   activa?: boolean;
   capacidadHuespedes?: number;
   precioBaseNoche?: number;
+  precioLimpieza?: number;
   moneda?: string;
 }
 

@@ -11,14 +11,16 @@ describe('Navigation Catalog — Unit Tests (UI-NAV-001)', () => {
       '/huespedes',
       '/reservas',
       '/calendario',
+      '/agenda',
       '/pagos',
       '/garantias',
+      '/gastos',
       '/reportes',
       '/mantenimiento',
       '/personal',
     ];
 
-    assert.equal(NAVIGATION_ITEMS.length, 10);
+    assert.equal(NAVIGATION_ITEMS.length, expectedPaths.length);
     for (const expected of expectedPaths) {
       assert.ok(paths.includes(expected), `Missing path: ${expected}`);
     }
@@ -29,8 +31,21 @@ describe('Navigation Catalog — Unit Tests (UI-NAV-001)', () => {
     assert.equal(loginItem, undefined, 'Login should not be a navigation business item');
   });
 
-  it('marks Propiedades, Huéspedes, Reservas and Calendario as DISPONIBLE', () => {
-    const availablePaths = ['/propiedades', '/huespedes', '/reservas', '/calendario'];
+  it('marks all 12 completed modules as DISPONIBLE with responsible André', () => {
+    const availablePaths = [
+      '/dashboard',
+      '/propiedades',
+      '/huespedes',
+      '/reservas',
+      '/calendario',
+      '/agenda',
+      '/pagos',
+      '/garantias',
+      '/gastos',
+      '/reportes',
+      '/mantenimiento',
+      '/personal',
+    ];
     for (const path of availablePaths) {
       const item = NAVIGATION_ITEMS.find((it) => it.path === path);
       assert.ok(item, `Path ${path} should exist in navigation`);
@@ -39,16 +54,9 @@ describe('Navigation Catalog — Unit Tests (UI-NAV-001)', () => {
     }
   });
 
-  it('marks remaining routes as PENDIENTE without simulating non-existent features', () => {
-    const availablePaths = ['/propiedades', '/huespedes', '/reservas', '/calendario'];
-    const pendingItems = NAVIGATION_ITEMS.filter((it) => !availablePaths.includes(it.path));
-
-    assert.equal(pendingItems.length, 6);
-    for (const item of pendingItems) {
-      assert.equal(item.status, 'PENDIENTE', `Item ${item.name} should be PENDIENTE`);
-      assert.ok(item.description.length > 5);
-      assert.ok(item.responsible);
-    }
+  it('has no remaining PENDIENTE modules in the main sidebar catalog', () => {
+    const pendingItems = NAVIGATION_ITEMS.filter((it) => it.status === 'PENDIENTE');
+    assert.equal(pendingItems.length, 0);
   });
 
   it('groups items into valid architectural groups', () => {

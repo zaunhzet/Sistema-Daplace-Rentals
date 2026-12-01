@@ -1,9 +1,10 @@
 export type TipoDocumento = 'DNI' | 'PASAPORTE' | 'CARNET_EXTRANJERIA' | 'OTRO';
 
-export type EstadoReserva = 'SOLICITADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA';
+export type EstadoReserva = 'SOLICITADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA' | 'EXPIRADA';
 
 export interface ReservaRelacionada {
   id: string;
+  codigo?: string;
   propiedadId: string;
   propiedadNombre: string;
   ingreso: string;
@@ -15,6 +16,7 @@ export interface ReservaRelacionada {
 
 export interface Guest {
   id: string;
+  codigo?: string;
   nombreCompleto: string;
   telefono: string;
   email: string;

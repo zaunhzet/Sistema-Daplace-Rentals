@@ -1,6 +1,8 @@
 import React from 'react';
 import type { CalendarDay } from '../types';
 import type { Reservation } from '../../reservations/types';
+import { formatTimeHHmm } from '../../../shared/utils/stayFormatters';
+import { isLastOccupiedDay } from '../utils/occupiedDays';
 
 interface CalendarGridProps {
   days: CalendarDay[];
@@ -36,15 +38,17 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   };
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xs">
-      {/* Weekday headers */}
-      <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50/80 text-center text-xs font-bold uppercase tracking-wider text-stone-600">
-        {weekDays.map((wd) => (
-          <div key={wd} className="py-3 border-r border-stone-200 last:border-r-0">
-            {wd}
+    <div className="overflow-hidden rounded-xl border border-stone-200/90 bg-white shadow-2xs">
+      <div className="overflow-x-auto w-full">
+        <div className="min-w-[640px]">
+          {/* Weekday headers */}
+          <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50/80 text-center text-[11px] font-bold uppercase tracking-wider text-stone-600">
+            {weekDays.map((wd) => (
+              <div key={wd} className="py-2.5 border-r border-stone-200 last:border-r-0">
+                {wd}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
       {/* Grid Cells */}
       <div className="grid grid-cols-7 divide-x divide-y divide-stone-200">
@@ -98,9 +102,9 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         type="button"
                         onClick={() => onSelectReservation(day.checkoutReservation!)}
                         className="w-full text-left rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-700 truncate hover:bg-stone-200 cursor-pointer"
-                        title={`Check-out mañana: ${day.checkoutReservation.id} (${day.checkoutReservation.huespedNombre})`}
+                        title={`Salida: ${day.checkoutReservation.huespedNombre} (${formatTimeHHmm(day.checkoutReservation.horaCheckOut, '11:00')})`}
                       >
-                        Salida: {day.checkoutReservation.id}
+                        Salida: {day.checkoutReservation.huespedNombre} ({formatTimeHHmm(day.checkoutReservation.horaCheckOut, '11:00')})
                       </button>
                     )}
                     {day.checkinReservation && (
@@ -108,9 +112,9 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         type="button"
                         onClick={() => onSelectReservation(day.checkinReservation!)}
                         className="w-full text-left rounded-md bg-purple-200 px-1.5 py-0.5 text-[10px] font-bold text-purple-900 truncate hover:bg-purple-300 cursor-pointer"
-                        title={`Check-in tarde: ${day.checkinReservation.id} (${day.checkinReservation.huespedNombre})`}
+                        title={`Ingreso: ${day.checkinReservation.huespedNombre} (${formatTimeHHmm(day.checkinReservation.horaCheckIn, '15:00')})`}
                       >
-                        Ingreso: {day.checkinReservation.huespedNombre}
+                        Ingreso: {day.checkinReservation.huespedNombre} ({formatTimeHHmm(day.checkinReservation.horaCheckIn, '15:00')})
                       </button>
                     )}
                   </div>
@@ -122,24 +126,39 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectReservation(mainRes)}
-                      title={`Reserva ${mainRes.id}: ${mainRes.huespedNombre} (${mainRes.estado}). Clic para ver detalle.`}
-                      className={`w-full text-left rounded-lg p-1.5 text-xs font-semibold shadow-2xs transition-transform hover:scale-[1.02] cursor-pointer ${
+                      title={`${mainRes.huespedNombre} (${mainRes.estado})${
+                        mainRes.cantidadHuespedes ? `, ${mainRes.cantidadHuespedes} personas` : ''
+                      }. Clic para ver detalle.`}
+                      className={`w-full min-h-[52px] text-left rounded-lg p-1.5 text-xs font-semibold shadow-2xs transition-transform hover:scale-[1.02] cursor-pointer ${
                         day.status === 'CONFIRMADA'
                           ? 'bg-blue-600 text-white'
                           : 'bg-amber-500 text-white'
                       }`}
                     >
                       <div className="truncate text-[11px] font-bold">{mainRes.huespedNombre}</div>
-                      <div className="text-[9px] opacity-90 font-mono mt-0.5 flex items-center justify-between">
-                        <span>{mainRes.id}</span>
-                        <span>{day.status === 'CONFIRMADA' ? 'Conf.' : 'Sol.'}</span>
+                      <div className="mt-0.5 truncate text-[10px] font-medium opacity-90">
+                        {mainRes.cantidadHuespedes ? `${mainRes.cantidadHuespedes} personas` : 'Cantidad no indicada'}
                       </div>
+                      {mainRes.ingreso === day.date && (
+                        <div className="mt-1 flex items-center justify-between rounded bg-white/20 px-1 py-0.5 text-[10px] font-bold">
+                          <span>Ingreso</span>
+                          <span>{formatTimeHHmm(mainRes.horaCheckIn, '15:00')}</span>
+                        </div>
+                      )}
+                      {isLastOccupiedDay(day.date, mainRes.salida) && (
+                        <div className="mt-1 flex items-center justify-between rounded bg-white/20 px-1 py-0.5 text-[10px] font-bold">
+                          <span>Salida</span>
+                          <span>{formatTimeHHmm(mainRes.horaCheckOut, '11:00')}</span>
+                        </div>
+                      )}
                     </button>
                   )}
               </div>
             </div>
           );
         })}
+      </div>
+        </div>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import type { Reservation } from '../types';
 export const INITIAL_RESERVATIONS_MOCK: Reservation[] = [
   {
     id: 'res-01',
+    codigo: 'RSV-000001',
     propiedadId: 'prop-01',
     propiedadNombre: 'Departamento Miraflores Malecón Balta',
     huespedId: 'hue-01',
@@ -21,6 +22,7 @@ export const INITIAL_RESERVATIONS_MOCK: Reservation[] = [
   },
   {
     id: 'res-02',
+    codigo: 'RSV-000002',
     propiedadId: 'prop-03',
     propiedadNombre: 'Loft Ejecutivo San Isidro Golf',
     huespedId: 'hue-02',
@@ -40,6 +42,7 @@ export const INITIAL_RESERVATIONS_MOCK: Reservation[] = [
   },
   {
     id: 'res-03',
+    codigo: 'RSV-000003',
     propiedadId: 'prop-01',
     propiedadNombre: 'Departamento Miraflores Malecón Balta',
     huespedId: 'hue-03',
@@ -58,6 +61,7 @@ export const INITIAL_RESERVATIONS_MOCK: Reservation[] = [
   },
   {
     id: 'res-04',
+    codigo: 'RSV-000004',
     propiedadId: 'prop-02',
     propiedadNombre: 'Suite Boutique Barranco Tradicional',
     huespedId: 'hue-01',
@@ -73,5 +77,28 @@ export const INITIAL_RESERVATIONS_MOCK: Reservation[] = [
     notas: 'Solicitud web en espera de confirmación.',
     creadaEn: '2026-10-25T11:30:00Z',
     actualizadaEn: '2026-10-25T11:30:00Z',
+  },
+  {
+    id: 'res-05',
+    codigo: 'RSV-000005',
+    propiedadId: 'prop-01',
+    propiedadNombre: 'Departamento Miraflores Malecón Balta',
+    huespedId: 'hue-02',
+    huespedNombre: 'Sophie Martin',
+    huespedContacto: '+33 600 112 233 / sophie.martin@example.invalid',
+    ingreso: '2026-10-20',
+    salida: '2026-10-24',
+    noches: 4,
+    estado: 'EXPIRADA',
+    montoAcordado: 1120.0,
+    moneda: 'PEN',
+    origen: 'DIRECTO',
+    notas: 'Solicitud expirada automáticamente por vencimiento de plazo.',
+    plazoIniciadoEn: '2026-10-10T12:00:00Z',
+    venceEn: '2026-10-13T12:00:00Z',
+    expiradaEn: '2026-10-13T12:00:01Z',
+    politicaPlazoVersion: 'v1.0-directo-72h',
+    creadaEn: '2026-10-10T12:00:00Z',
+    actualizadaEn: '2026-10-13T12:00:01Z',
   },
 ];
