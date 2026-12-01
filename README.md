@@ -1,8 +1,12 @@
-# Daplace Rentals — Monorepo Transaccional
+# Daplace Rentals — Sistema Web Transaccional
+
+**Estado al 30 de noviembre de 2026:** beta en validación remota. La implementación consolidada está en [`develop`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/tree/develop) y el piloto en [`feat/vercel-deployment-readiness`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/tree/feat/vercel-deployment-readiness). `main` aún conserva el código inicial; este README describe la versión integrada, no el código de esa rama.
+
+**Demo:** https://daplace-demo.vercel.app (acceso sujeto a protección de Vercel).
 
 Monorepo de desarrollo para el **Sistema Web Transaccional para la Gobernanza y Estandarización de Datos de Daplace Rentals**.
 
-La [guía de implementación del login](LOGIN_IMPLEMENTACION.md) documenta el flujo de autenticación y los pendientes identificados en `dev/diego` el 30 de octubre de 2026. Es una referencia histórica; para el estado integrado del sistema consulta también este README y la documentación de `docs/`.
+La [guía de implementación del login](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/LOGIN_IMPLEMENTACION.md) documenta el flujo de autenticación y los pendientes identificados en `dev/diego` el 30 de octubre de 2026. Es una referencia histórica; para el estado integrado del sistema consulta también este README y la documentación de `docs/`.
 
 El sistema integra la gestión integral de operaciones inmobiliarias de alquiler temporal (propiedades, huéspedes, reservas, calendario, pagos, garantías, gastos y contratos) con un motor de backend en **Fastify 5**, base de datos relacional **PostgreSQL** mediante **Prisma ORM 7**, control de concurrencia y un sistema de **autenticación y autorización basada en roles (RBAC) con sesiones persistentes y revocación durable**.
 
@@ -36,7 +40,7 @@ daplace-rentals/
 
 ## 2. Requisitos de Entorno
 
-* **Node.js:** Versión 24.x LTS (compatible con Node 20+).
+* **Node.js:** Versión 24.x LTS.
 * **npm:** Versión 11.x o superior.
 * **PostgreSQL / Docker:** PostgreSQL 16+ con extensión `btree_gist` habilitada (proporcionada mediante `compose.yaml`).
 * **Git:** Para control de versiones.
@@ -45,7 +49,12 @@ daplace-rentals/
 
 ## 3. Puesta en Marcha Local
 
-### Paso 1: Configurar variables de entorno e instalar dependencias
+### Paso 1: Clonar la versión integrada y configurar el entorno
+
+```sh
+git clone --branch develop https://github.com/zaunhzet/Sistema-Daplace-Rentals.git
+cd Sistema-Daplace-Rentals
+```
 
 En PowerShell (Windows):
 ```powershell
@@ -126,7 +135,7 @@ npm run build           # Compilación de paquetes de producción
 ## 6. Aspectos Clave de Seguridad y Negocio
 
 1. **Separación de Identidades (`User` vs `Usuario`):**
-   * `User` gestiona credenciales de acceso, contraseñas cifradas y sesiones activas.
+   * `User` gestiona credenciales de acceso, hashes de contraseñas y sesiones activas.
    * `Usuario` representa la identidad transaccional en el dominio (propietario o personal interno).
    * Vínculo relacional `User.usuarioId -> Usuario.id` con integridad referencial estricta `ON DELETE RESTRICT`. Nunca se sustituye `User.id` por `Usuario.id`.
 2. **Aislamiento de Dominio para Propietarios:**
@@ -142,14 +151,14 @@ npm run build           # Compilación de paquetes de producción
 
 ## 7. Documentación Técnica del Proyecto
 
-Para consultar los informes de arquitectura, matrices de requisitos y planes de continuidad, consulte la carpeta [`docs/`](docs/):
+Para consultar los informes de arquitectura, matrices de requisitos y planes de continuidad, consulte la carpeta [`docs/`](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/):
 
-* [**04 — Arquitectura del Sistema**](docs/04-ARQUITECTURA.md): Modelo por capas, monorepo y flujo de datos.
-* [**05 — Modelo de Datos**](docs/05-MODELO-DATOS.md): Esquema relacional, entidades financieras y sesiones.
-* [**06 — Contratos API**](docs/06-CONTRATOS-API.md): Especificación de endpoints REST, códigos de error y payloads.
-* [**Estado Consolidado del Proyecto**](docs/ESTADO-PROYECTO-2026-10-30.md): Auditoría completa del estado de implementación al 30 de octubre de 2026.
-* [**Informe Histórico de Integración André–Diego**](docs/INTEGRACION-ANDRE-DIEGO-2026-10-30.md): Detalle técnico del merge de autenticación y transacciones.
-* [**Plan de Continuidad MVP**](docs/PLAN-CONTINUIDAD-MVP.md): Roadmap operativo priorizado (P0, P1, P2) rumbo a la demo del 2 de noviembre.
+* [**04 — Arquitectura del Sistema**](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/04-ARQUITECTURA.md): Modelo por capas, monorepo y flujo de datos.
+* [**05 — Modelo de Datos**](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/05-MODELO-DATOS.md): Esquema relacional, entidades financieras y sesiones.
+* [**06 — Contratos API**](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/06-CONTRATOS-API.md): Especificación de endpoints REST, códigos de error y payloads.
+* [**Estado Consolidado del Proyecto**](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/ESTADO-PROYECTO-2026-10-30.md): Auditoría completa del estado de implementación al 30 de octubre de 2026.
+* [**Informe Histórico de Integración André–Diego**](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/INTEGRACION-ANDRE-DIEGO-2026-10-30.md): Detalle técnico del merge de autenticación y transacciones.
+* [**Plan de Continuidad MVP**](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/PLAN-CONTINUIDAD-MVP.md): Roadmap operativo priorizado (P0, P1, P2) rumbo a la demo del 2 de noviembre.
 
 
 ## 8. Flujo de ramas y despliegue beta
@@ -165,7 +174,7 @@ Demo: https://daplace-demo.vercel.app. Verificar `/health` y `/health/ready` ant
 
 - Supabase PostgreSQL y Storage privado `property-images`; credenciales exclusivamente del servidor.
 - Gmail SMTP: `EMAIL_PROVIDER`, `GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`, `EMAIL_FROM`, `EMAIL_TEST_RECIPIENT`. Mantener el destinatario de pruebas en Preview y no enviar correos sin autorización.
-- Consultar [despliegue Vercel](docs/VERCEL-DEPLOYMENT-READINESS.md) y [notificaciones por correo](docs/EMAIL-NOTIFICATIONS-SETUP.md).
+- Consultar [despliegue Vercel](https://github.com/zaunhzet/Sistema-Daplace-Rentals/blob/develop/docs/VERCEL-DEPLOYMENT-READINESS.md) y [PR de notificaciones por correo](https://github.com/zaunhzet/Sistema-Daplace-Rentals/pull/19).
 - Migración de correo aplicada en Supabase de pruebas; reconciliar el historial Prisma mediante `prisma migrate resolve --applied 20261129170000_add_email_notifications` antes de ejecutar migraciones posteriores, previa comprobación del esquema.
 
 ### Preparación de v1.0.0-beta
